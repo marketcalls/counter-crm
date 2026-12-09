@@ -676,6 +676,17 @@ describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
         expect(localRfc3339(new Date(stamp))).toBe(stamp);
         expect(new Date(stamp).getTime()).toBeLessThanOrEqual(nowMs);
       }
+      // Nothing on a contact is dated before the contact was added, and a
+      // follow-up is never done before it was created.
+      const ms = (stamp: string) => new Date(stamp).getTime();
+      const addedAt = new Map(data.contacts.map((c) => [c.id, ms(c.createdAt)]));
+      for (const i of data.interactions) {
+        expect(ms(i.at), `${preset}: ${i.note}`).toBeGreaterThanOrEqual(addedAt.get(i.contactId)!);
+      }
+      for (const t of data.tasks) {
+        expect(ms(t.createdAt), `${preset}: ${t.title}`).toBeGreaterThanOrEqual(addedAt.get(t.contactId)!);
+        if (t.doneAt) expect(ms(t.doneAt), `${preset}: ${t.title}`).toBeGreaterThanOrEqual(ms(t.createdAt));
+      }
     });
 
     it(`cleans the ${preset} contacts exactly as create_contact does`, async () => {

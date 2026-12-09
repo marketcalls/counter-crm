@@ -462,6 +462,12 @@ mod tests {
                 expected.sort();
                 actual.sort();
                 assert_eq!(actual, expected, "{}: timeline", c.name);
+                // Nothing on a contact is dated before the contact was added.
+                let instant = |stamp: &str| DateTime::parse_from_rfc3339(stamp).unwrap();
+                let added = instant(&detail.contact.contact.created_at);
+                for x in &detail.interactions {
+                    assert!(instant(&x.at) >= added, "{}: {}", c.name, x.note);
+                }
 
                 for t in &c.tasks {
                     let task = detail.tasks.iter().find(|x| x.title == t.title).unwrap();
@@ -470,7 +476,10 @@ mod tests {
                     // 09:00, or the contact's own time on the day it was added.
                     let task_created = clamp(t.created_days_ago, "09:00").max(created);
                     assert_eq!(wall_of(&task.created_at), task_created, "{}", t.title);
-                    assert!(task.created_at.as_str() >= detail.contact.contact.created_at.as_str(), "{}", t.title);
+                    assert!(instant(&task.created_at) >= added, "{}", t.title);
+                    if let Some(done_at) = &task.done_at {
+                        assert!(instant(done_at) >= instant(&task.created_at), "{}: done before created", t.title);
+                    }
                     assert_eq!(
                         task.done_at.as_deref().map(wall_of),
                         t.done_days_ago.map(|d| clamp(d, "18:00")),
