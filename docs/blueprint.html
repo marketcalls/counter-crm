@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter CRM Blueprint</title>
+<meta name="claude:search" content="A beginner's guide and working model for a single-user CRM that any small business can adapt, from boutiques and clinics to grocery stores and interior studios. Readers learn why a CRM matters, try a live demo that switches between trades, mark about 85 features as Must, Should, Could or Skip, and test a return-on-investment calculator. Styled like a Swiss railway timetable in black, white and signal red.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+/* VOICE work, for a first-time builder: plain, exact, patient
+   IDEA a Swiss railway timetable: the customer's journey drawn as a line with stations
+   PICTURE the customer line across the full width with a red token riding it, then the live CRM itself
+   COLOUR white ground, black ink, signal red #e4002b only for what needs action, one grey; night #0e0e0e
+   TYPE Archivo 800 at width 112 for titles and numerals, Archivo for text
+   LAYOUT strict left edge, thick top rule on every section, big numerals hang left; one column under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#5a5a5a,#a8a8a8);--rule:light-dark(#d8d8d8,#2f2f2f);--soft:light-dark(#f1f1f1,#1a1a1a);--red:light-dark(#e4002b,#ff4d64)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,h4,.num{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5.4vw,52px);text-wrap:balance;max-width:18ch}
+h2{font-size:clamp(28px,3.6vw,40px);text-wrap:balance;max-width:26ch}
+h3{font-size:20px;line-height:1.2}
+h4{font-size:17px;line-height:1.25;letter-spacing:-.01em}
+p{margin:0 0 .8em}
+a{color:inherit}
+small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.sec{border-top:6px solid var(--ink);padding-top:20px}
+.lead{font-size:18px;max-width:66ch;margin:14px 0 0}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.red{color:var(--red)}
+.scroll{overflow-x:auto}
+.vis{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.empty{color:var(--mute);padding:10px 0;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1.5px solid var(--mute);background:var(--bg);border-radius:0;width:100%}
+textarea{line-height:1.5;resize:vertical}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--bg);font-weight:700;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.pri:hover{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{padding:6px 12px;font-size:14px;border-width:1.5px}
+.btn:disabled{opacity:.35;cursor:default;background:none}
+.lnk{background:none;border:0;padding:0;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left;min-height:28px}
+.chip{display:inline-block;font-size:13px;border:1px solid var(--rule);padding:2px 9px;background:var(--bg);white-space:nowrap}
+nav.top{background:var(--bg);border-bottom:1px solid var(--rule);z-index:30}
+.navin{display:flex;align-items:center;gap:20px;height:56px;padding:0 max(5vw,16px)}
+.brand{font:800 20px/1 Archivo,sans-serif;font-stretch:112%;text-decoration:none;flex:none}
+.links{display:flex;gap:4px;white-space:nowrap}
+.links a{flex:none;text-decoration:none;padding:12px 10px;font-size:15px;font-weight:600}
+.links a:hover{color:var(--red)}
+@media(min-width:900px){nav.top{position:sticky;top:0}}
+header.band{padding-bottom:28px}
+.lineband{background:var(--soft)}
+.stations{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 20px;position:relative}
+.stations::before{content:"";position:absolute;left:0;right:0;top:9px;height:6px;background:var(--ink)}
+.token{position:absolute;top:3px;left:0;width:18px;height:18px;border-radius:50%;background:var(--red);animation:ride 10s linear infinite;z-index:2}
+@keyframes ride{from{left:0}to{left:calc(100% - 18px)}}
+.st{position:relative;padding-top:42px}
+.dot{position:absolute;top:0;left:0;width:24px;height:24px;border-radius:50%;background:var(--bg);border:6px solid var(--ink)}
+.st h3{font-size:22px}
+.st .mod{font-size:14px;color:var(--mute);margin:4px 0 12px}
+.st p.wo,.st p.wi{font-size:15px;line-height:1.45;margin:0 0 10px}
+.st b{display:block;font-size:13px}
+.wo b{color:var(--red)}
+.loop{margin:22px 0 0;font-size:17px;max-width:70ch;border-top:1px solid var(--rule);padding-top:14px}
+@media(max-width:900px){.stations{grid-template-columns:minmax(0,1fr)}.stations::before{left:9px;right:auto;top:0;bottom:0;width:6px;height:auto}.token{left:3px;top:0;animation-name:rideY}.st{padding:0 0 22px 46px}.st p.wo,.st p.wi{max-width:60ch}}
+@keyframes rideY{from{top:0}to{top:calc(100% - 18px)}}
+@media(prefers-reduced-motion:reduce){.token{animation:none}}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;border-top:2px solid var(--ink);padding-top:18px}
+.fig1 .num{font-size:clamp(40px,5vw,60px);display:block;margin-bottom:8px}
+.fig1 p{margin:0 0 4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:40px}
+.nots li{margin-bottom:10px}
+.gloss{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:12px 0 0}
+.gloss div{border-top:1px solid var(--rule);padding:8px 0}
+.gloss dt{font-weight:800}
+.gloss dd{margin:0;font-size:15px}
+.day{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:26px 0}
+.day div{border-top:2px solid var(--ink);padding-top:10px}
+.day p{margin:6px 0 0;font-size:15px}
+.app{border:2px solid var(--ink);background:var(--bg)}
+.apphead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;padding:14px 18px;background:var(--ink);color:var(--bg)}
+.apphead .lab{font-size:13px;margin:0 0 6px;opacity:.8}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:6px 14px;border:1.5px solid currentColor;background:none;font-weight:700;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+.shop{margin:0;font:800 22px/1.1 Archivo,sans-serif;font-stretch:112%}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--rule);padding:0 10px;white-space:nowrap}
+.tabs button{flex:none;min-height:48px;padding:10px 14px;border:0;border-bottom:4px solid transparent;background:none;font-weight:700;cursor:pointer}
+.tabs button[aria-selected=true]{border-bottom-color:var(--red)}
+.view{padding:20px 18px 26px;min-height:560px}
+.vh{font-size:18px;margin:4px 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin-bottom:22px}
+.kpi{padding:12px 14px 12px 0}
+.kpi b{display:block;font-size:clamp(24px,3vw,34px);white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.warn b{color:var(--red)}
+.tgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px}
+.arow{display:grid;grid-template-columns:5.4em minmax(0,1fr) auto;gap:14px;align-items:start;padding:12px 0;border-top:1px solid var(--rule)}
+.arow time{font-size:28px;white-space:nowrap}
+.arow p{margin:2px 0 0;font-size:15px}
+.tasks,.plain{list-style:none;margin:0 0 22px;padding:0}
+.tasks li{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-top:1px solid var(--rule);padding:8px 0}
+.tasks label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.tasks input{width:22px;height:22px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--red)}
+.tasks em{font-style:normal;font-size:14px;white-space:nowrap}
+.tasks li.done span{text-decoration:line-through;color:var(--mute)}
+.plain li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--rule);padding:8px 0}
+.plain p{margin:0}
+.cgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:28px}
+.ctools{display:flex;gap:8px;margin-bottom:10px}
+.ctools input{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+button.chip{min-height:34px;cursor:pointer;font-weight:600}
+button.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.clist{border-top:2px solid var(--ink);max-height:560px;overflow-y:auto}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);padding:10px 8px;min-height:58px;cursor:pointer}
+.crow:hover{background:var(--soft)}
+.crow[aria-current=true]{background:var(--soft);box-shadow:inset 4px 0 0 var(--ink)}
+.crow .r{text-align:right;white-space:nowrap}
+.dh{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:8px}
+.dn{font-size:clamp(24px,3vw,30px);margin-bottom:6px}
+.dh p{margin:0;font-size:15px}
+.pin{border:2px solid var(--red);padding:8px 12px;font-size:15px}
+.pin b{color:var(--red);margin-right:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));border-top:2px solid var(--ink);margin:12px 0}
+.stats div{padding:8px 10px 8px 0}
+.stats span{display:block;font-size:13px;color:var(--mute)}
+.stats b{font-size:22px;white-space:nowrap}
+.stats .warn b{color:var(--red)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin:0 0 14px}
+.fields div{border-top:1px solid var(--rule);padding:6px 0}
+.fields dt{font-size:13px;color:var(--mute)}
+.fields dd{margin:0;font-size:15px}
+.logf,.dealf{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.logf select{width:auto;flex:none}
+.logf input,.dealf input{flex:1 1 12em;width:auto}
+.dealf select{flex:1 1 10em;width:auto}
+.tl{list-style:none;margin:0;padding:0;border-left:3px solid var(--ink)}
+.tl li{position:relative;padding:4px 0 12px 16px}
+.tl li::before{content:"";position:absolute;left:-8px;top:9px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}
+.tl time{font-size:13px;color:var(--mute);margin-right:8px}
+.tl b{font-size:14px}
+.tl p{margin:2px 0 0;font-size:15px}
+.addf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.addf h3,.addf .row{grid-column:1/-1}
+.addf label,.wgrid label,.mrow label{display:block;font-size:14px;font-weight:600}
+.addf .row{display:flex;gap:8px}
+.ptop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;margin-bottom:14px}
+.ptop p{margin:0}
+.big2{font-size:clamp(28px,3.4vw,38px);white-space:nowrap}
+.ptop .dealf{margin:0;flex:1 1 420px;max-width:640px}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.col{scroll-snap-align:start;background:var(--soft);padding:10px;min-height:340px}
+.col header{border-top:4px solid var(--ink);padding-top:8px;margin-bottom:10px}
+.card{background:var(--bg);border:1px solid var(--rule);padding:10px;margin-bottom:8px}
+.card h4{font-size:16px;margin-bottom:4px}
+.cv{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;margin:6px 0 0}
+.cv b{white-space:nowrap}
+.cv span{white-space:nowrap}
+.acts{display:flex;gap:6px;margin-top:8px}
+.acts button{flex:1}
+.mgrid{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:28px}
+.tpl{display:block;width:100%;text-align:left;padding:10px;min-height:44px;border:0;border-top:1px solid var(--rule);background:none;cursor:pointer;font-weight:600}
+.tpl[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.lab{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+#mt{font-size:17px;border:2px solid var(--ink);background:var(--soft)}
+.mact{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+.mact p{margin:0;flex:1 1 16em}
+details.tedit{border-top:1px solid var(--rule);padding-top:8px}
+details summary{cursor:pointer;font-weight:700;min-height:36px}
+.rgrid,.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.panel{border-top:2px solid var(--ink);padding-top:10px}
+.panel h3{font-size:19px;margin-bottom:4px}
+.bars{margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(4.5em,10em) minmax(0,1fr) max-content;gap:10px;align-items:center;min-height:32px;font-size:14px}
+.bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:14px}
+.bt i{display:block;height:100%;background:var(--ink);border-radius:0 4px 4px 0;min-width:2px}
+.bt i.hi{background:var(--red)}
+.bv{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.split{height:18px;background:var(--rule);margin:10px 0 6px}
+.split i{display:block;height:100%;background:var(--ink)}
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px;border-top:1px solid var(--rule);cursor:pointer}
+.tog input{width:22px;height:22px;min-height:0;accent-color:var(--red)}
+.stg{margin:0 0 10px;padding-left:24px}
+.stg li{margin-bottom:6px}
+.stg li>*{vertical-align:middle}
+.stg input{width:calc(100% - 92px);display:inline-block}
+.dials{margin-top:28px;border-top:2px solid var(--ink)}
+.dial{display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr);gap:20px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.dial .num{font-size:clamp(26px,3vw,34px)}
+.dial p{margin:0;max-width:70ch}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--rule)}
+.tbl thead th{border-top:0;border-bottom:2px solid var(--ink);font-size:14px}
+.tbl tbody th{font-weight:800}
+.matrix{margin-top:30px}
+.matrix table{min-width:1080px;font-size:14px}
+.matrix tbody th{position:sticky;left:0;background:var(--bg);min-width:9.5em}
+.matrix thead th:first-child{position:sticky;left:0;background:var(--bg)}
+.note{border-left:6px solid var(--ink);padding:10px 16px;margin:26px 0 0;max-width:80ch;background:var(--soft)}
+.ftools{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:20px 0 0}
+.ftools label{font-size:14px;font-weight:600;flex:1 1 11em}
+.ftools .q{flex:2 1 16em}
+.tally{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:2px solid var(--ink);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;margin-top:18px}
+@media(min-width:900px){.tally{top:56px}}
+.tal b{display:block;font-size:30px}
+.tal span{font-size:14px;color:var(--mute);white-space:nowrap}
+.tal.Must b{color:var(--red)}
+.tacts{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+#copyfb{margin-top:10px;font-size:14px}
+.fgroup h3{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin:30px 0 4px;border-top:2px solid var(--ink);padding-top:10px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;padding:12px 0;border-top:1px solid var(--rule);align-items:center}
+.fr h4{margin:0}
+.fr p{margin:3px 0 0;font-size:15px;max-width:70ch}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.meta span{font-size:13px;border:1px solid var(--rule);padding:1px 8px;white-space:nowrap}
+.dec{display:grid;grid-template-columns:repeat(4,auto);gap:4px}
+.dec button{min-height:44px;min-width:66px;border:1.5px solid var(--rule);background:none;font-weight:700;font-size:14px;cursor:pointer}
+.dec button:hover{border-color:var(--ink)}
+.dec button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dec button[aria-pressed=true][data-k=Must]{background:var(--red);border-color:var(--red);color:#fff}
+.dec button[aria-pressed=true][data-k=Could]{background:var(--soft);color:var(--ink);border-color:var(--ink)}
+.dec button[aria-pressed=true][data-k=Skip]{background:none;color:var(--mute);border-color:var(--mute);text-decoration:line-through}
+.calc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start;margin-top:26px}
+.cin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.cin label{display:block;font-size:14px;font-weight:600}
+.cex{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;align-items:center}
+.res{background:var(--ink);color:var(--bg);padding:clamp(18px,3vw,28px)}
+.res .num{font-size:clamp(40px,6vw,64px);display:block;white-space:nowrap}
+.res .x{font-size:18px;font-weight:700;margin:6px 0 16px}
+.rr{display:flex;justify-content:space-between;gap:12px;border-top:1px solid color-mix(in srgb,var(--bg) 35%,transparent);padding:8px 0;font-size:15px}
+.rr small{color:inherit;opacity:.75}
+.rr b{white-space:nowrap}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:36px}
+.cols3>div{border-top:2px solid var(--ink);padding-top:10px}
+.cols3 ul{padding-left:18px;margin:8px 0 0}
+.cols3 li{margin-bottom:6px;font-size:15px}
+.sub{margin:44px 0 10px}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:26px}
+.ph{border-top:6px solid var(--ink);padding-top:10px}
+.ph:first-child{border-top-color:var(--red)}
+.ph .num{font-size:clamp(36px,4.4vw,52px);display:block}
+.ph p{font-size:15px}
+.qs{padding-left:22px;max-width:75ch}
+.qs li{margin-bottom:8px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 16px;display:flex;gap:14px;align-items:center;max-width:min(92vw,620px);font-size:15px}
+#toast .btn{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+#toast[hidden]{display:none}
+footer{border-top:6px solid var(--ink)}
+@media(max-width:760px){.tgrid,.cgrid,.mgrid,.rgrid,.sgrid,.calc,.two{grid-template-columns:minmax(0,1fr)}.clist{max-height:340px}.figs,.cols3,.phases,.day{grid-template-columns:minmax(0,1fr)}.dial{grid-template-columns:minmax(0,1fr);gap:4px}}
+@media(max-width:600px){table{font-size:13px}.tbl th,.tbl td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--rule)}.stack td,.stack tbody th{display:flex;justify-content:space-between;gap:12px;border:0;text-align:right}.stack td::before,.stack tbody th::before{content:attr(data-l);text-align:left;font-weight:700;color:var(--mute)}.fr{grid-template-columns:minmax(0,1fr)}.dec{grid-template-columns:repeat(4,minmax(0,1fr))}.dec button{min-width:0}.gloss,.fields,.addf,.wgrid,.cin,.mrow{grid-template-columns:minmax(0,1fr)}.arow{grid-template-columns:4.4em minmax(0,1fr)}.arow .chip{grid-column:2;justify-self:start}.arow time{font-size:24px}.tacts{margin-left:0}.view{padding:16px 12px 22px}.apphead{padding:12px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),.stack tbody th:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="top" aria-label="Sections"><div class="wrap navin"><a class="brand" href="#top">Counter</a><div class="scroll links"><a href="#why">Why a CRM</a><a href="#try">Try it</a><a href="#trades">Every trade</a><a href="#features">Features</a><a href="#business">Business case</a><a href="#build">Build plan</a></div></div></nav>
+
+<header class="band" id="top"><div class="wrap">
+<h1>Counter: one CRM any small business can run</h1>
+<p class="lead">A CRM (customer relationship management system) is a business’s memory of its customers: who they are, what they bought, what you promised, what they owe and when to reach them next. This page is a starter kit for building one for a single owner. It explains why it matters, gives you a working model that switches between a boutique, a clinic, a grocery store and an interior studio, lists 85 features to weigh, and sets out the business case.</p>
+</div></header>
+
+<section class="band lineband" id="why"><div class="wrap">
+<h2>Follow one customer: each station is where a notebook leaks money</h2>
+<ol class="stations"><span class="token" aria-hidden="true"></span>
+<li class="st"><span class="dot"></span><h3>Enquiry</h3><p class="mod">Contacts and board</p><p class="wo"><b>Without a CRM</b>The question arrives on Instagram, scrolls away, and nobody follows up.</p><p class="wi"><b>With a CRM</b>Saved as a lead, with a follow-up on tomorrow’s list.</p></li>
+<li class="st"><span class="dot"></span><h3>First visit</h3><p class="mod">Contacts</p><p class="wo"><b>Without a CRM</b>Name and size go into a notebook, if anywhere.</p><p class="wi"><b>With a CRM</b>A record with phone, preferences and notes, made in ten seconds.</p></li>
+<li class="st"><span class="dot"></span><h3>Sale</h3><p class="mod">Bills and timeline</p><p class="wo"><b>Without a CRM</b>The bill is in one book and the advance in another.</p><p class="wi"><b>With a CRM</b>Bill, advance and balance sit on the customer’s timeline.</p></li>
+<li class="st"><span class="dot"></span><h3>Follow-up</h3><p class="mod">Tasks and messages</p><p class="wo"><b>Without a CRM</b>You meant to call when the alteration was ready.</p><p class="wi"><b>With a CRM</b>Today’s list shows it, and one tap drafts the message.</p></li>
+<li class="st"><span class="dot"></span><h3>Payment</h3><p class="mod">Dues</p><p class="wo"><b>Without a CRM</b>Who owes what lives only in the owner’s head.</p><p class="wi"><b>With a CRM</b>A dues list with polite reminders and a UPI link.</p></li>
+<li class="st"><span class="dot"></span><h3>Return</h3><p class="mod">Messages and reports</p><p class="wo"><b>Without a CRM</b>They forget you, and a rival’s offer reaches them first.</p><p class="wi"><b>With a CRM</b>Birthday wishes, new-arrival notes and a win-back list after 60 days.</p></li>
+</ol>
+<p class="loop">A returning customer rejoins the line at Sale and skips the two costly first stations. Keeping that loop turning is the whole point of a CRM.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<div class="figs">
+<div class="fig1"><b class="num">5 to 25x</b><p>Winning a new customer costs 5 to 25 times more than keeping one you already have.</p><small>Harvard Business Review, 2014</small></div>
+<div class="fig1"><b class="num red">25 to 95%</b><p>Raising customer retention by 5% raised profits by 25 to 95% in Bain &amp; Company’s research.</p><small>Bain &amp; Company, Frederick Reichheld</small></div>
+<div class="fig1"><b class="num">10 s</b><p>How long adding a customer should take at the counter. Any slower than the notebook and owners stop using it.</p><small>Design target for this app</small></div>
+</div>
+<div class="two">
+<div><h3>What a CRM is not</h3>
+<ul class="nots">
+<li><b>Not accounting software.</b> Books and tax returns stay with Tally or your accountant; the CRM exports what they need.</li>
+<li><b>Not just a billing app.</b> A bill is one event on a customer’s timeline, next to visits, calls and promises.</li>
+<li><b>Not a spam tool.</b> It helps you message people who agreed to hear from you, one by one, at the right moment.</li>
+<li><b>Not only for big companies.</b> Most small owners already run a CRM in a notebook, a WhatsApp chat list and their memory. It works until the business outgrows one person’s memory.</li>
+</ul></div>
+<div><h3>Ten words you will meet</h3>
+<dl class="gloss">
+<div><dt>Contact</dt><dd>Anyone you serve or might serve: a customer, patient, client or member.</dd></div>
+<div><dt>Lead</dt><dd>Someone who showed interest but has not bought yet.</dd></div>
+<div><dt>Pipeline or board</dt><dd>Open orders or deals laid out in columns, one column per step.</dd></div>
+<div><dt>Stage</dt><dd>One step in your process, such as Trial or Quote sent.</dd></div>
+<div><dt>Follow-up</dt><dd>The next promised action, with a date.</dd></div>
+<div><dt>Segment</dt><dd>A saved group, such as VIP customers or no visit in 60 days.</dd></div>
+<div><dt>Lifetime value</dt><dd>Everything a customer has spent with you so far.</dd></div>
+<div><dt>Retention</dt><dd>The share of customers who come back.</dd></div>
+<div><dt>Churn</dt><dd>Customers who quietly stopped coming.</dd></div>
+<div><dt>RFM</dt><dd>Recency, frequency, money: a simple score of who matters most.</dd></div>
+</dl></div>
+</div>
+</div></section>
+
+<section class="band" id="try"><div class="wrap sec">
+<h2>Try it: one app, four businesses</h2>
+<p class="lead">A working model with sample data. Pick a business type and watch the words, fields, stages, messages and reports change. Move an order to the next stage, tick a follow-up, add a customer, or open Setup and rename things yourself.</p>
+<div class="day">
+<div><h4>Morning</h4><p>Open Today: bookings, follow-ups, dues and birthdays in one list.</p></div>
+<div><h4>At the counter</h4><p>Find someone by name or phone, or add a new customer with only a name and number. Log the visit.</p></div>
+<div><h4>Evening</h4><p>Send the reminders, move orders along the board, check what is owed.</p></div>
+</div>
+<div class="app" id="app">
+<div class="apphead"><div><p class="lab">Business type</p><div class="seg" id="presets" role="group" aria-label="Business type"></div></div><p class="shop" id="shop"></p></div>
+<div class="tabs scroll" id="tabs" role="tablist" aria-label="Screens"></div>
+<div class="view" id="view"></div>
+</div>
+<p class="small mute" style="margin-top:10px">Sample data, invented for illustration. Your changes stay until you reload the page.</p>
+</div></section>
+
+<section class="band" id="trades"><div class="wrap sec">
+<h2>One core, five dials: how a single app fits every trade</h2>
+<p class="lead">Every small business does the same five jobs with its customers: remember them, book them, sell to them, follow up and get paid. Only the words and details differ. So build one fixed core and let a preset turn five dials. Adding a new trade then means writing a preset file, not new code.</p>
+<div class="dials">
+<div class="dial"><b class="num">Words</b><p>Customer becomes Patient, Client, Member or Household. The screens stay the same; only their labels change.</p></div>
+<div class="dial"><b class="num">Fields</b><p>Each trade adds its own details: size for a boutique, allergies for a clinic, site address for an interior studio. They are stored as flexible values, so the database never changes shape.</p></div>
+<div class="dial"><b class="num">Stages</b><p>The board’s columns follow the trade’s own process, from Enquiry to Delivered or Lead to Handover.</p></div>
+<div class="dial"><b class="num">Modules</b><p>Switch off what a trade does not need. A grocery needs a credit ledger; an interior studio needs milestone payments; neither needs loyalty points.</p></div>
+<div class="dial"><b class="num">Messages</b><p>Ready-made templates and reminder rules in the trade’s own language: ready for pickup, follow-up due, monthly statement.</p></div>
+</div>
+<div class="matrix scroll"><table class="tbl" id="matrix"></table></div>
+<p class="note"><b>Hospitals and larger clinics.</b> Counter fits the front desk and the patient relationship: reminders, follow-ups, packages and feedback. Clinical records, prescriptions and insurance billing belong in a dedicated hospital or clinic system; link to it rather than rebuild it. Health details are sensitive personal data, so ask for consent, keep the app locked and record only what you need.</p>
+</div></section>
+
+<section class="band" id="features"><div class="wrap sec">
+<h2>Features to evaluate: mark each Must, Should, Could or Skip</h2>
+<p class="lead">The list opens with my suggestion: Core features as Must, Next as Should, Later as Could. Change anything that does not fit the first trade you have in mind. Click a mark again to clear it. Effort is a rough guide for one developer: S is up to three days, M about a week, L two to four weeks.</p>
+<div class="ftools">
+<label>Area<select id="fa"><option value="">All areas</option></select></label>
+<label>Trade<select id="ft"><option value="">All trades</option></select></label>
+<label>Mark<select id="fd"><option value="">Any mark</option><option>Undecided</option><option>Must</option><option>Should</option><option>Could</option><option>Skip</option></select></label>
+<label class="q">Search<input id="fq" type="search" placeholder="For example: WhatsApp"></label>
+</div>
+<div class="tally"><div id="tally" style="display:flex;flex-wrap:wrap;gap:8px 28px"></div><div class="tacts"><button type="button" class="btn sm" id="fsug">Fill blanks with suggestion</button><button type="button" class="btn sm" id="fclr">Clear all</button><button type="button" class="btn sm pri" id="fcopy">Copy shortlist</button><button type="button" class="btn sm" id="fcsv" hidden>Download CSV</button></div></div>
+<label class="vis" for="copyfb">Shortlist text</label><textarea id="copyfb" rows="8" hidden></textarea>
+<div id="flist"></div>
+<p class="small mute" style="margin-top:18px">Your marks are kept in this browser only. Copy or download the shortlist to keep a record, or paste it back to Claude to turn it into a specification.</p>
+</div></section>
+
+<section class="band" id="business"><div class="wrap sec">
+<h2>The business case: owners pay for money they can see coming back</h2>
+<p class="lead">There are two businesses here. The owner who uses Counter buys it only if it clearly earns more than it costs and is quicker than the notebook. You, who sell it, succeed only if many owners feel that in their first week. Start with the owner’s sums.</p>
+<div class="calc" id="calc">
+<div>
+<h3 style="margin-bottom:10px">Will it pay for itself?</h3>
+<div class="cex"><span class="small mute">Example figures for</span><button type="button" class="btn sm" data-calc="boutique">Boutique</button><button type="button" class="btn sm" data-calc="clinic">Clinic</button><button type="button" class="btn sm" data-calc="grocery">Grocery</button><button type="button" class="btn sm" data-calc="interior">Interior studio</button></div>
+<div class="cin">
+<label for="r_rev">Yearly sales (₹)<input id="r_rev" type="number" min="0" step="10000" value="4500000"></label>
+<label for="r_mar">Gross margin (%)<input id="r_mar" type="number" min="0" max="100" value="45"></label>
+<label for="r_up">Extra sales from follow-ups (%)<input id="r_up" type="number" min="0" max="100" step="0.5" value="8"></label>
+<label for="r_wo">Dues written off each year (₹)<input id="r_wo" type="number" min="0" step="1000" value="40000"></label>
+<label for="r_sv">Share of those dues reminders recover (%)<input id="r_sv" type="number" min="0" max="100" value="50"></label>
+<label for="r_hr">Hours a week spent searching and chasing<input id="r_hr" type="number" min="0" step="0.5" value="4"></label>
+<label for="r_hv">Value of one hour of your time (₹)<input id="r_hv" type="number" min="0" step="50" value="300"></label>
+<label for="r_pr">Price of the app per year (₹)<input id="r_pr" type="number" min="0" step="500" value="6000"></label>
+</div>
+<p class="small mute" style="margin-top:12px">These are example figures to show the sum, not benchmarks. Use a cautious guess for extra sales; an owner will trust a small, believable number.</p>
+</div>
+<div class="res" aria-live="polite"><p style="margin:0 0 4px">Extra gross profit a year</p><b class="num" id="r_tot"></b><p class="x" id="r_x"></p><div id="r_rows"></div></div>
+</div>
+
+<h3 class="sub">Who you are up against</h3>
+<div class="scroll"><table class="tbl stack">
+<thead><tr><th>Option today</th><th>Good at</th><th>Falls short for a small owner</th><th>Counter’s answer</th></tr></thead>
+<tbody>
+<tr><th>Notebook and memory</th><td>Free, instant, nothing to learn</td><td>No search, no reminders, gone if the book is lost</td><td>Just as quick to add someone, and it reminds you</td></tr>
+<tr><th>Excel or Google Sheets</th><td>Flexible and familiar</td><td>No timeline or reminders; awkward on a phone at the counter</td><td>The same flexibility through custom fields, plus a Today list</td></tr>
+<tr><th>WhatsApp Business app</th><td>Where customers already are; labels, quick replies, catalogue</td><td>Chats are not records: no purchases, dues or follow-up dates</td><td>Uses WhatsApp to send, but keeps the memory itself</td></tr>
+<tr><th>Billing and khata apps (Vyapar, myBillBook, Khatabook)</th><td>GST bills, stock, credit ledgers</td><td>Track money, not relationships: no board, bookings or follow-ups</td><td>Covers the relationship; simple bills, or export to their billing app</td></tr>
+<tr><th>Small-business CRMs (Zoho Bigin, HubSpot)</th><td>Strong pipelines, integrations, cloud access</td><td>Priced per user per month, need internet, sales-team words</td><td>One owner, words of the trade, works offline</td></tr>
+<tr><th>Trade software (clinic, salon, gym systems)</th><td>Deep features for one trade</td><td>Built and priced for larger setups; nothing for other trades</td><td>Lighter and cheaper across trades; can link to them</td></tr>
+</tbody></table></div>
+
+<h3 class="sub">Ways to charge</h3>
+<div class="scroll"><table class="tbl stack">
+<thead><tr><th>Model</th><th>How it works</th><th>Good for</th><th>Watch out for</th></tr></thead>
+<tbody>
+<tr><th>One-time licence</th><td>Pay once for a version; pay again for major upgrades</td><td>Owners who dislike subscriptions; suits a desktop app</td><td>Uneven income; updates are paid for by new sales</td></tr>
+<tr><th>Annual plan</th><td>One yearly fee with updates and cloud backup included</td><td>Steady income that matches backup and support costs</td><td>The app must prove its value again at every renewal</td></tr>
+<tr><th>Free plan with limits</th><td>Free up to, say, 200 contacts or a few modules; pay to grow</td><td>Fast spread by word of mouth</td><td>Many never pay, and free users still need support</td></tr>
+<tr><th>Trade packs</th><td>Core app plus paid presets with templates and reports for one trade</td><td>Selling depth to one trade at a time</td><td>Each pack must feel worth its price on its own</td></tr>
+<tr><th>Setup service</th><td>Paid import of their notebook, training and custom fields</td><td>Owners wary of software; early cash for you</td><td>Does not scale; keep it optional</td></tr>
+</tbody></table></div>
+<p class="small mute" style="margin-top:10px">To set a price, ask five owners what they pay today for billing software or a website, price near that, and check the calculator above still shows a large multiple.</p>
+
+<div class="cols3">
+<div><h3>Pick one trade first</h3><ul>
+<li>An app for every business is an app for no one at launch. The presets let you widen later.</li>
+<li>Start with the trade you know or can reach. Win 20 paying owners there, then add the next preset.</li>
+<li>Boutiques and salons are easy starts: regulars, occasions, WhatsApp habits. Clinics bring privacy duties. Interior studios have few, large deals.</li>
+</ul></div>
+<div><h3>Reach owners where they are</h3><ul>
+<li>Spend a day at three counters before you build anything.</li>
+<li>Offer free setup: you import their notebook or Excel sheet.</li>
+<li>Go through people who already visit shops: accountants, suppliers, trade associations.</li>
+<li>Short demos in local languages on Instagram and YouTube.</li>
+<li>A 30-day trial on their own data, and a free month for each owner they refer.</li>
+</ul></div>
+<div><h3>Numbers to watch</h3><ul>
+<li><b>Activation:</b> 50 contacts added in the first week.</li>
+<li><b>Habit:</b> Today opened on 5 days a week.</li>
+<li><b>Value:</b> messages sent and dues collected through the app.</li>
+<li><b>Retention:</b> still active after 90 days.</li>
+<li><b>Word of mouth:</b> share of new owners who came by referral.</li>
+</ul></div>
+</div>
+
+<h3 class="sub">Risks and how to handle them</h3>
+<div class="scroll"><table class="tbl stack">
+<thead><tr><th>Risk</th><th>Why it matters</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><th>Data loss</th><td>A dead laptop can wipe years of customers, and the owner will blame the app</td><td>Automatic daily backups, an encrypted cloud copy, a restore you can test</td></tr>
+<tr><th>Privacy and the law</th><td>India’s Digital Personal Data Protection Act, 2023 covers customer data; health details are especially sensitive</td><td>Collect only what is needed, record consent, PIN lock, delete on request</td></tr>
+<tr><th>Spam and WhatsApp limits</th><td>Bulk messages from an ordinary account can get the number banned; automated messages through the official WhatsApp Business Platform need opt-in and approved templates</td><td>Default to one-by-one click-to-chat; offer the official platform later as a paid add-on</td></tr>
+<tr><th>Scope creep</th><td>Accounting, payroll and full inventory each take years to do well</td><td>Export to Tally or the owner’s billing app instead of rebuilding them</td></tr>
+<tr><th>The owner stops using it</th><td>If adding a customer is slower than the notebook, the habit dies in a week</td><td>Two-field quick add, the Today screen, a phone companion later</td></tr>
+<tr><th>Support load</th><td>First-time users need help with import and setup</td><td>Trade presets, a guided first run, short how-to videos</td></tr>
+</tbody></table></div>
+
+<h3 class="sub">Questions to answer before you write code</h3>
+<ol class="qs">
+<li>Which one trade will you launch with, and do you know five owners in it you can visit?</li>
+<li>What do they use today, and what does it cost them in time, missed sales and unpaid dues?</li>
+<li>Desktop, phone or both? Where does the owner stand when a customer walks in?</li>
+<li>Will you sell it once, by subscription, or free with paid extras?</li>
+<li>Who sets it up: the owner alone in ten minutes, or you on a call?</li>
+<li>How will messages go out: manual WhatsApp click-to-chat, or the paid official platform?</li>
+<li>Where does the data live, and how is it backed up and restored?</li>
+</ol>
+</div></section>
+
+<section class="band" id="build"><div class="wrap sec">
+<h2>Build plan: memory first, money next, habits after</h2>
+<p class="lead">The phases below are worked out from the feature list above, using my suggested phase for each feature. Ship Core first and put it in front of real owners before you build the rest.</p>
+<div class="phases" id="phases"></div>
+
+<div class="two">
+<div><h3>Rules for a one-person CRM</h3>
+<dl class="gloss" style="grid-template-columns:minmax(0,1fr)">
+<div><dt>Capture in ten seconds</dt><dd>Name and phone are the only required fields. Everything else can wait.</dd></div>
+<div><dt>Today first</dt><dd>The app opens on what to do today, not on charts.</dd></div>
+<div><dt>Your data, your file</dt><dd>One database file on the owner’s machine, exportable at any time, no lock-in.</dd></div>
+<div><dt>Works offline</dt><dd>Internet is needed only for backups and sending messages.</dd></div>
+<div><dt>Words of the trade</dt><dd>Preset vocabulary now, local languages later.</dd></div>
+<div><dt>No team overhead</dt><dd>No users, roles or permissions in version one. Add a staff mode only if owners ask.</dd></div>
+</dl></div>
+<div><h3>If you build it as a Rust desktop app</h3>
+<dl class="gloss" style="grid-template-columns:minmax(0,1fr)">
+<div><dt>Shell</dt><dd>Tauri 2: a Rust core with a web front end, small installers for Windows, macOS and Linux, and mobile targets later.</dd></div>
+<div><dt>Database</dt><dd>SQLite through rusqlite or sqlx. Custom field values in a JSON column; FTS5 for instant search by name, phone or note.</dd></div>
+<div><dt>Presets</dt><dd>JSON files listing words, fields, stages, modules and templates. Ship eight; let owners edit them.</dd></div>
+<div><dt>Backups</dt><dd>SQLite’s online backup API to a dated file each day; encrypt with the age crate before copying to the cloud.</dd></div>
+<div><dt>Documents</dt><dd>Bills and statements as HTML printed to PDF; CSV export with the csv crate.</dd></div>
+<div><dt>Messages</dt><dd>WhatsApp click-to-chat links (wa.me) opened in the default browser.</dd></div>
+</dl></div>
+</div>
+
+<h3 class="sub">The data underneath</h3>
+<div class="scroll"><table class="tbl stack">
+<thead><tr><th>Record</th><th>What it holds</th><th>Linked to</th></tr></thead>
+<tbody>
+<tr><th>Business settings</th><td>Name, GSTIN, currency, chosen preset, renamed words</td><td>Everything</td></tr>
+<tr><th>Field definition</th><td>Label, type (text, number, date, choice), order</td><td>Contact</td></tr>
+<tr><th>Contact</th><td>Name, phone, tags, source, consent, custom values as JSON</td><td>Household, board item, booking, bill, task, interaction</td></tr>
+<tr><th>Interaction</th><td>Type (visit, call, message, note), time, text</td><td>Contact</td></tr>
+<tr><th>Board item</th><td>Title, value, stage, expected date, lost reason</td><td>Contact, stage</td></tr>
+<tr><th>Stage</th><td>Name, order, counts as won or lost</td><td>Board item</td></tr>
+<tr><th>Booking</th><td>Start, duration, room or staff, status</td><td>Contact</td></tr>
+<tr><th>Task</th><td>Text, due date, done, the rule that made it</td><td>Contact, board item</td></tr>
+<tr><th>Item</th><td>Name, price, tax rate, stock</td><td>Bill lines</td></tr>
+<tr><th>Bill and payment</th><td>Number, lines, tax, paid, balance, method</td><td>Contact, items</td></tr>
+<tr><th>Template</th><td>Name, text with fill-in fields, channel</td><td>Rule</td></tr>
+<tr><th>Rule</th><td>When (trigger), then (action), on or off</td><td>Template, task</td></tr>
+</tbody></table></div>
+</div></section>
+
+<footer class="band"><div class="wrap"><p class="small mute" style="margin:0">Counter is a working name. All people, shops and figures in the model are invented sample data.</p></div></footer>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const lc=s=>String(s).toLowerCase();
+const lf=s=>/^(Eid|Diwali|Christmas)\b/.test(s)?s:s.charAt(0).toLowerCase()+s.slice(1);
+const T0=new Date();T0.setHours(0,0,0,0);
+const dayStr=n=>{const x=new Date(T0);x.setDate(x.getDate()+n);return x.toLocaleDateString('en-IN',{day:'numeric',month:'short'})};
+const ago=n=>n<=0?'Today':n===1?'Yesterday':n+' days ago';
+const dueTxt=n=>n<0?`Overdue ${-n} day${n===-1?'':'s'}`:n===0?'Today':n===1?'Tomorrow':`In ${n} days`;
+const first=n=>{const p=n.split(' ');return p[0]==='Dr.'?'Dr. '+p[p.length-1]:p[0]};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const PRE={
+boutique:{label:'Boutique',shop:'Rang Boutique',v:{c:'Customer',cs:'Customers',d:'Order',ds:'Orders',a:'Fitting',as:'Fittings'},
+fields:['Size','Fit notes','Style'],stages:['Enquiry','Trial','Alteration','Ready','Delivered'],
+mods:{appts:1,pipe:1,msgs:1,loyalty:1,dues:1},
+contacts:[
+['Ananya Rao','98450 11223',['VIP','Bridal'],'Instagram',3,14,86500,12000,['Birthday',2],['M','Fitted waist, 2 cm extra at hips','Indo-western, pastels'],'Wedding on 18 Jan: every outfit ready by 10 Jan',[[3,'Visit','Trial of bridal lehenga; blouse needs taking in'],[12,'WhatsApp','Sent four lehenga options; she liked the maroon'],[40,'Bill','Bill 2231, ₹14,200, two kurta sets']]],
+['Farah Sheikh','98200 44781',['Regular'],'Walk-in',9,22,64300,0,null,['L','Sleeves one inch longer','Cotton kurtas, earthy tones'],'',[[9,'Bill','Bill 2240, ₹3,850, cotton kurta'],[35,'Visit','Asked for a preview of the Eid collection']]],
+['Meera Pillai','99860 23014',['VIP'],'Referral',75,9,52800,0,['Anniversary',5],['S','Petite: shorten all hems','Silk sarees, blouse stitching'],'',[[75,'Bill','Bill 2105, ₹18,600, Kanjeevaram saree and blouse'],[110,'Visit','Measurements updated']]],
+['Kavya Menon','97400 66120',['New'],'Instagram',1,1,4200,2200,null,['M','','Party wear, co-ords'],'',[[1,'Visit','Ordered a co-ord set, advance ₹2,000'],[2,'WhatsApp','Asked about the co-ord set from our Reel']]],
+['Sunita Agarwal','98310 90455',['Wholesale'],'Referral',18,31,128000,0,null,['XL','Prefers A-line','Office wear in bulk for her staff'],'Bills go to her company GSTIN',[[18,'Bill','Bill 2219, ₹26,000, 12 office kurtas'],[60,'Call','Asked for a quote for 20 more']]],
+['Divya Shetty','96110 38207',['Regular'],'Walk-in',96,6,15900,0,['Birthday',6],['M','Broad shoulders','Fusion, bright prints'],'',[[96,'Bill','Bill 2012, ₹2,900, printed dress'],[130,'Visit','Browsed new arrivals']]]],
+deals:[[0,'Maroon bridal lehenga',48000,2,8],[0,'Reception gown',22000,1,20],[3,'Sage green co-ord set',4200,2,4],[1,'Eid sharara set',9800,0,14],[4,'Twenty office kurtas',38000,0,10],[2,'Two stitched blouses',3600,3,0],[5,'Party dress alteration',800,4,-2]],
+appts:[['10:30',0,'Final trial, bridal lehenga','Confirmed'],['12:00',3,'Measurements for co-ord set','Confirmed'],['15:00',4,'Fabric choice for bulk order','Tentative'],['18:15',1,'Eid collection preview','Confirmed']],
+tasks:[[2,'Tell Meera her blouses are ready',0],[4,'Send quote for 20 office kurtas',-1],[0,'Collect ₹12,000 balance before delivery',1],[5,'Invite Divya to the winter sale preview',0]],
+tpl:[['Ready for pickup','Hi {first}, your {deal} is ready at {shop}. Drop by any time between 11 am and 8 pm. Balance due: {due}.'],['Payment reminder','Hi {first}, a gentle reminder that {due} is pending for your {deal}. You can pay by UPI at the counter or reply here for a payment link.'],['New arrivals','Hi {first}, our winter collection is in at {shop}. Shall I keep a few pieces aside in your size before the weekend?'],['Wishes','Happy {occasion}, {first}! Here is a 10% gift on anything at {shop} this week. Just show this message at the counter.']],
+trig:[3,0],occT:3,wbT:2,today:18450,months:[312000,298000,365000,402000,455000,388000],src:[['Walk-in',38],['Instagram',29],['Referral',21],['WhatsApp',12]],repeat:64},
+clinic:{label:'Clinic',shop:'Sunrise Family Clinic',v:{c:'Patient',cs:'Patients',d:'Treatment plan',ds:'Treatment plans',a:'Appointment',as:'Appointments'},
+fields:['Age','Blood group','Allergies','Doctor'],stages:['Advised','Estimate given','Scheduled','In treatment','Completed'],
+mods:{appts:1,pipe:1,msgs:1,loyalty:0,dues:1},
+contacts:[
+['Ramesh Iyer','98404 22781',['Diabetic','Senior'],'Referral',30,18,42600,0,null,['64','B+','Penicillin','Dr. Mehta'],'Allergic to penicillin',[[30,'Visit','HbA1c 7.4, dose adjusted; review in 30 days'],[60,'Visit','Foot check, no issues']]],
+['Lakshmi Narayan','94440 18235',['Physio'],'Google',2,6,9600,1600,null,['48','O+','None known','Dr. Rao'],'',[[2,'Visit','Physio session 4 of 10, left knee'],[9,'Bill','Package of 10 sessions, ₹8,000 of ₹9,600 paid']]],
+['Arjun Malhotra','98111 40562',['Insurance'],'Walk-in',120,3,5400,0,null,['35','A+','Dust','Dr. Mehta'],'',[[120,'Visit','Annual health check; cholesterol borderline'],[121,'WhatsApp','Reports shared']]],
+['Fatima Begum','99620 71408',['Senior'],'Referral',7,24,61200,0,['Birthday',4],['71','AB+','Sulfa drugs','Dr. Rao'],'Allergic to sulfa drugs; hard of hearing, call her daughter',[[7,'Visit','BP 150/90; medication added; recheck in 14 days'],[37,'Call','Reminded about lab test']]],
+['Rohan Das','97910 55126',['New'],'Google',0,1,0,0,null,['29','B-','None known','Dr. Mehta'],'',[[0,'Call','Booked a dental consultation for today']]],
+['Priya Venkat','98845 63019',['Insurance'],'Referral',65,8,28400,4500,null,['41','O-','Latex','Dr. Rao'],'Latex allergy',[[65,'Visit','Root canal, sitting 2 of 3'],[80,'Bill','Estimate ₹13,500 for root canal and crown']]]],
+deals:[[5,'Root canal and crown',13500,3,7],[1,'Ten knee physio sessions',9600,3,21],[0,'Year-long diabetes care plan',18000,1,5],[2,'Cholesterol follow-up package',4500,0,30],[3,'Cataract surgery referral',35000,1,15],[4,'Dental cleaning',1200,2,0]],
+appts:[['09:30',3,'BP review','Confirmed'],['10:15',4,'Dental consultation','New patient'],['11:00',1,'Physio session 5 of 10','Confirmed'],['17:30',0,'Diabetes review','Tentative']],
+tasks:[[2,'Call Arjun: cholesterol recheck is overdue',-3],[5,'Book Priya for her last root canal sitting',0],[0,'Send diet chart on WhatsApp',0],[3,'Lab report ready: call her daughter',1]],
+tpl:[['Appointment reminder','Hello {first}, this is {shop}. A reminder of your appointment at {appt}. Reply 1 to confirm or 2 to change the time.'],['Follow-up due','Hello {first}, it is time for your follow-up visit at {shop}. Reply with a day that suits you and we will book it.'],['Reports ready','Hello {first}, your reports are ready at {shop}. You can collect them or ask us for a copy here.'],['Payment reminder','Hello {first}, {due} is pending for your {deal}. You can pay at the front desk or by UPI.'],['Wishes','Wishing you a very happy {occasion}, {first}, and good health in the year ahead. From all of us at {shop}.']],
+trig:[2,0],occT:4,wbT:1,today:26800,months:[410000,398000,436000,452000,470000,441000],src:[['Referral',41],['Google',33],['Walk-in',18],['Health camp',8]],repeat:78},
+grocery:{label:'Grocery store',shop:'Annapoorna Stores',v:{c:'Household',cs:'Households',d:'Order',ds:'Orders',a:'Delivery slot',as:'Delivery slots'},
+fields:['Address','Household size','Usual list','Credit limit'],stages:['Placed','Packed','Out for delivery','Delivered','Paid'],
+mods:{appts:1,pipe:1,msgs:1,loyalty:1,dues:1},
+contacts:[
+['Kamala Iyer','98404 77120',['Khata','Monthly'],'Walk-in',2,96,142000,6840,null,['12, 3rd Cross, Indiranagar','4','Rice 25 kg, toor dal, milk daily','₹10,000'],'Settles her khata on the 5th',[[2,'Bill','Bill 8841, ₹1,920, weekly order'],[7,'Bill','Bill 8790, ₹2,310']]],
+['Irfan Qureshi','98860 52234',['Khata'],'Walk-in',1,140,210500,11250,null,['Flat 4B, Lake View Apartments','6','Basmati rice, 5 L oil, eggs','₹12,000'],'Close to his credit limit',[[1,'Bill','Bill 8852, ₹2,780 on credit'],[5,'Call','Asked to raise his credit limit']]],
+['Neha Deshpande','97311 80456',['Delivery','New'],'WhatsApp',4,3,3900,0,null,['B-204, Green Park','2','Organic vegetables, oat milk','None'],'',[[4,'WhatsApp','Ordered an organic vegetable box'],[11,'WhatsApp','Asked if we deliver on Sundays']]],
+['Gopal Reddy','99000 31867',['Monthly'],'Referral',62,48,88400,0,null,['7, Temple Street','5','Monthly provisions list','₹8,000'],'',[[62,'Bill','Bill 8120, ₹4,480, monthly provisions'],[93,'Bill','Bill 7964, ₹4,210']]],
+['Shalini Gupta','98451 29903',['Delivery'],'WhatsApp',0,22,31800,0,['Anniversary',3],['C-11, Rose Villa','3','Atta 10 kg, paneer, fruit','None'],'',[[0,'WhatsApp','Weekly order sent as a voice note'],[7,'Bill','Bill 8801, ₹2,060']]],
+['Joseph Mathew','94480 66712',['Khata'],'Walk-in',21,64,76400,3150,null,['22, Church Road','4','Bread, eggs, milk daily','₹5,000'],'Khata unpaid for 21 days',[[21,'Bill','Bill 8605, ₹640 on credit'],[30,'Call','Promised to pay by month end']]]],
+deals:[[4,'Weekly order of 18 items',2140,1,0],[2,'Organic vegetable box',860,2,0],[0,'Monthly provisions',4650,0,1],[1,'Party order for 40 guests',7800,0,2],[5,'Milk and bread for the week',640,3,0],[3,'Six Diwali gift hampers',5400,4,-5]],
+appts:[['08:00',0,'Morning milk and vegetables','Packed'],['11:30',2,'Organic box','Out for delivery'],['16:00',4,'Weekly order','Confirmed'],['19:00',1,'Rice and oil top-up','Tentative']],
+tasks:[[1,'Talk to Irfan before giving more credit',0],[5,'Send khata statement, ₹3,150 due',-2],[3,'Gopal has not ordered in two months: call him',0],[0,'Monthly statement on the 5th',2]],
+tpl:[['Khata statement','Namaste {first}, your {shop} account this month: {due} due. Pay by UPI or at the counter. Thank you for shopping with us.'],['Out for delivery','Hi {first}, your {deal} is out for delivery and will reach you in about 30 minutes.'],['Fresh stock','Hi {first}, fresh winter vegetables and new-season jaggery are in at {shop}. Reply with your list and we will deliver today.'],['Wishes','Happy {occasion}, {first}! A box of sweets is on us with your next order from {shop}.']],
+trig:[2,1],occT:3,wbT:2,today:38600,months:[880000,912000,905000,968000,1124000,1010000],src:[['Walk-in',52],['WhatsApp',24],['Referral',16],['Flyer',8]],repeat:89},
+interior:{label:'Interior studio',shop:'Tatva Interiors',v:{c:'Client',cs:'Clients',d:'Project',ds:'Projects',a:'Site visit',as:'Site visits'},
+fields:['Property','Area','Budget','Style'],stages:['Lead','Site visit','Design','Quote sent','Execution','Handover'],
+mods:{appts:1,pipe:1,msgs:1,loyalty:0,dues:1},
+contacts:[
+['Vikram Joshi','98450 39012',['Full home'],'Referral',5,7,1240000,310000,null,['3BHK apartment, Whitefield','1,650 sq ft','₹18 to 20 lakh','Warm modern'],'Moving in on 15 Feb: no slippage',[[5,'Site visit','Checked false ceiling; electrical points approved'],[14,'Bill','Milestone 2 paid, ₹3,10,000']]],
+['Dr. Anil Kaul','98860 11457',['Commercial'],'Google',12,3,0,0,null,['Dental clinic, Koramangala','900 sq ft','₹9 lakh','Clinical, calm'],'',[[12,'Visit','Shared three reception concepts'],[20,'Call','First call; needs it finished before April']]],
+['Ritu Bansal','99001 77342',['Kitchen'],'Instagram',26,2,0,0,null,['Modular kitchen, HSR Layout','140 sq ft','₹4.5 lakh','Matte grey, handle-less'],'',[[26,'Note','Quote Q-118 sent, ₹4,62,000'],[30,'Site visit','Measured kitchen; gas line needs moving']]],
+['Harish Nair','98441 20675',['Full home','Past client'],'Referral',210,12,1680000,0,['Anniversary',6],['Villa, Sarjapur','3,200 sq ft','Completed','Tropical modern'],'Has referred two clients',[[150,'Call','Warranty visit: cabinet hinge fixed'],[210,'Visit','Handover done; one-year warranty on carpentry']]],
+['Pooja Shenoy','97422 51809',['Lead'],'Instagram',1,1,0,0,null,['2BHK, Hebbal','1,100 sq ft','Not shared','Minimal'],'',[[1,'WhatsApp','Enquired after our Reel on small living rooms']]],
+['Sameer Kulkarni','98808 44129',['Office'],'Referral',44,4,520000,85000,null,['Startup office, Indiranagar','2,400 sq ft','₹22 lakh','Industrial'],'',[[44,'Bill','Milestone 1 paid, ₹5,20,000'],[50,'Site visit','Measured the floor; noted AC duct limits']]]],
+deals:[[0,'3BHK full interiors',1800000,4,60],[1,'Dental clinic fit-out',900000,2,25],[2,'Modular kitchen',462000,3,3],[4,'2BHK living and bedrooms',600000,0,7],[5,'Office interiors',2200000,4,90],[3,'Balcony garden add-on',180000,1,14]],
+appts:[['11:00',0,'Site visit: carpentry check','Confirmed'],['14:30',1,'Design review, reception concepts','Confirmed'],['17:00',2,'Quote follow-up call','Tentative']],
+tasks:[[2,'Follow up on the kitchen quote, sent 26 days ago',-4],[0,'Raise the milestone 3 invoice',0],[4,'Send portfolio and book a site visit',0],[3,'Ask Harish for a review',1]],
+tpl:[['Site visit confirmation','Hi {first}, confirming our site visit today at {appt}. Please keep the floor plan handy.'],['Quote follow-up','Hi {first}, checking in on the quote for your {deal}. Happy to walk you through options that fit your budget.'],['Milestone payment','Hi {first}, the milestone payment of {due} for your {deal} is now due. Bank and UPI details are on the invoice.'],['Referral thank-you','Hi {first}, thank you for trusting {shop} with your home. If a friend is planning interiors, we would be glad to help them too.'],['Wishes','Happy {occasion}, {first}! We hope the home is treating you well. If anything needs a touch-up, {shop} is a call away.']],
+trig:[3,1],occT:4,wbT:3,today:85000,months:[640000,920000,310000,1150000,780000,1400000],src:[['Referral',46],['Instagram',31],['Google',15],['Walk-in',8]],repeat:22}
+};
+
+const mkC=a=>({n:a[0],ph:a[1],tags:[...a[2]],src:a[3],last:a[4],visits:a[5],ltv:a[6],due:a[7],occ:a[8]?[...a[8]]:null,f:[...a[9]],pin:a[10],tl:a[11].map(e=>({d:e[0],k:e[1],t:e[2]}))});
+function fresh(k){const p=PRE[k];return{label:p.label,shop:p.shop,v:{...p.v},fields:[...p.fields],stages:[...p.stages],mods:{...p.mods},contacts:p.contacts.map(mkC),deals:p.deals.map(a=>({c:a[0],t:a[1],v:a[2],s:a[3],due:a[4]})),appts:p.appts.map(a=>({t:a[0],c:a[1],w:a[2],s:a[3]})),tasks:p.tasks.map(a=>({c:a[0],t:a[1],due:a[2],done:false})),tpl:p.tpl.map(a=>({n:a[0],b:a[1]})),trig:p.trig?[...p.trig]:null,occT:p.occT,wbT:p.wbT,today:p.today,months:p.months,src:p.src,repeat:p.repeat}}
+
+let k0=store.get('cc-preset','boutique');if(!PRE[k0])k0='boutique';
+const S={key:k0,view:store.get('cc-view','today'),data:{},sel:{},msg:{tpl:0,c:0,deal:-1},q:'',tag:'',adding:false};
+const D=()=>S.data[S.key]||(S.data[S.key]=fresh(S.key));
+
+const bars=(rows,fmt,hi)=>{const max=Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map((r,i)=>`<div class="bar" title="${esc(r[0])}: ${esc(fmt(r[1]))}"><span class="bl">${esc(r[0])}</span><span class="bt"><i class="${i===hi?'hi':''}" style="width:${(r[1]/max*100).toFixed(1)}%"></i></span><span class="bv">${esc(fmt(r[1]))}</span></div>`).join('')}</div>`};
+
+function fillT(){const d=D(),M=S.msg,c=d.contacts[M.c];if(!c)return '';const dl=M.deal>=0?d.deals[M.deal]:d.deals.find(x=>x.c===M.c);const ap=d.appts.find(a=>a.c===M.c);
+const val={first:first(c.n),name:c.n,shop:d.shop,deal:dl?lf(dl.t):'last '+lc(d.v.d),due:inr(c.due||(dl?dl.v:0)),appt:ap?ap.t:'your booked time',occasion:c.occ?lc(c.occ[0]):'special day'};
+return (d.tpl[M.tpl]?.b||'').replace(/\{(\w+)\}/g,(m,k)=>k in val?val[k]:m)}
+
+function listHTML(){const d=D(),q=lc(S.q),sel=S.sel[S.key]??0;
+const L=d.contacts.map((c,i)=>[c,i]).filter(([c])=>(!S.tag||c.tags.includes(S.tag))&&(!q||lc([c.n,c.ph,...c.tags,...c.f].join(' ')).includes(q)));
+return L.length?L.map(([c,i])=>`<button type="button" class="crow" data-pick="${i}" aria-current="${i===sel&&!S.adding}"><span><b>${esc(c.n)}</b><small>${esc(c.tags.join(', ')||c.src)}</small></span><span class="r"><b>${inr(c.ltv)}</b><small>${ago(c.last)}</small></span></button>`).join(''):`<p class="empty">No ${esc(lc(d.v.cs))} match. Try another word or clear the tag.</p>`}
+
+function detHTML(){const d=D(),v=d.v,m=d.mods,i=S.sel[S.key]??0,c=d.contacts[i];if(!c)return `<p class="empty">Pick a ${esc(lc(v.c))} to see their record.</p>`;
+const st=[['Lifetime value',inr(c.ltv)],['Visits',c.visits],['Last visit',ago(c.last)],m.dues?['Owed',inr(c.due),c.due>0]:0,m.loyalty?['Points',Math.round(c.ltv/100)]:0].filter(Boolean);
+return `<div class="dh"><div><h3 class="dn">${esc(c.n)}</h3><p class="mute">${esc(c.ph)}<br>Came from ${esc(c.src)}</p></div>${m.msgs?`<button type="button" class="btn" data-draft="${i}|0">Message</button>`:''}</div>
+${c.tags.length?`<div class="chips">${c.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>`:''}
+${c.pin?`<p class="pin"><b>Pinned</b>${esc(c.pin)}</p>`:''}
+<div class="stats">${st.map(s=>`<div class="${s[2]?'warn':''}"><span>${s[0]}</span><b class="num">${esc(s[1])}</b></div>`).join('')}</div>
+<dl class="fields">${d.fields.map((f,j)=>`<div><dt>${esc(f)}</dt><dd>${esc(c.f[j]||'Not recorded')}</dd></div>`).join('')}${c.occ?`<div><dt>${esc(c.occ[0])}</dt><dd>${dayStr(c.occ[1])}</dd></div>`:''}</dl>
+<form id="flog" class="logf"><label class="vis" for="lk">Type</label><select id="lk"><option>Visit</option><option>Call</option><option>WhatsApp</option><option>Note</option></select><label class="vis" for="lt">What happened</label><input id="lt" required placeholder="What happened?"><button class="btn pri">Log it</button></form>
+<ol class="tl">${c.tl.map(e=>`<li><time>${e.ts?'Today, '+new Date(e.ts).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):dayStr(-e.d)}</time><b>${esc(e.k)}</b><p>${esc(e.t)}</p></li>`).join('')}</ol>`}
+
+function addHTML(){const d=D(),v=d.v;return `<form id="fadd" class="addf"><h3>Add a ${esc(lc(v.c))}</h3>
+<label for="an">Name<input id="an" required autocomplete="off"></label><label for="ap">Phone<input id="ap" inputmode="tel" autocomplete="off"></label>
+${d.fields.map((f,i)=>`<label for="af${i}">${esc(f)}<input id="af${i}" data-af="${i}"></label>`).join('')}
+<label for="at">Tags, separated by commas<input id="at" placeholder="VIP, New"></label>
+<label for="asrc">Came from<select id="asrc"><option>Walk-in</option><option>Instagram</option><option>Referral</option><option>WhatsApp</option><option>Google</option></select></label>
+<div class="row"><button class="btn pri">Save</button><button type="button" class="btn" id="cancel">Cancel</button></div>
+<p class="small mute" style="grid-column:1/-1;margin:0">Only the name is required. Try a phone number that already exists to see the duplicate check.</p></form>`}
+
+const VIEWS={
+today(){const d=D(),v=d.v,m=d.mods,C=d.contacts;
+const due=d.tasks.filter(t=>!t.done&&t.due<=0),over=due.filter(t=>t.due<0).length,owed=C.reduce((s,c)=>s+c.due,0);
+const K=[[inr(d.today),'Collected today'],m.appts?[d.appts.length,v.as+' today']:0,[due.length,over?`Follow-ups due, ${over} overdue`:'Follow-ups due',over>0],m.dues?[inr(owed),'Owed to you',owed>0]:0].filter(Boolean);
+const occ=C.map((c,i)=>[c,i]).filter(([c])=>c.occ&&c.occ[1]<=7).sort((a,b)=>a[0].occ[1]-b[0].occ[1]);
+const wb=C.map((c,i)=>[c,i]).filter(([c])=>c.last>=60);
+const T=d.tasks.map((t,i)=>[t,i]).sort((a,b)=>(a[0].done-b[0].done)||(a[0].due-b[0].due));
+return `<div class="kpis">${K.map(x=>`<div class="kpi${x[2]?' warn':''}"><b class="num">${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>
+<div class="tgrid"><div>${m.appts?`<h3 class="vh">${esc(v.as)} today</h3><div class="agenda">${d.appts.length?d.appts.map(a=>`<div class="arow"><time class="num">${esc(a.t)}</time><div><button type="button" class="lnk" data-open="${a.c}">${esc(C[a.c]?.n??'')}</button><p>${esc(a.w)}</p></div><span class="chip">${esc(a.s)}</span></div>`).join(''):'<p class="empty">Nothing booked today.</p>'}</div>`:''}
+<h3 class="vh" style="margin-top:20px">Follow-ups</h3><ul class="tasks">${T.map(([t,i])=>`<li class="${t.done?'done':''}"><label><input type="checkbox" data-task="${i}" ${t.done?'checked':''}><span>${esc(t.t)}<small>${esc(C[t.c]?.n??'')}</small></span></label><em class="${!t.done&&t.due<0?'red':''}">${t.done?'Done':dueTxt(t.due)}</em></li>`).join('')}</ul></div>
+<div><h3 class="vh">Occasions this week</h3>${occ.length?`<ul class="plain">${occ.map(([c,i])=>`<li><div><button type="button" class="lnk" data-open="${i}">${esc(c.n)}</button><p class="small mute">${esc(c.occ[0])}, ${dayStr(c.occ[1])}</p></div>${m.msgs?`<button type="button" class="btn sm" data-draft="${i}|${d.occT}">Draft wishes</button>`:''}</li>`).join('')}</ul>`:'<p class="empty">No birthdays or anniversaries in the next 7 days.</p>'}
+<h3 class="vh" style="margin-top:20px">Win back</h3><p class="small mute" style="margin:0 0 4px">No visit in 60 days or more.</p>${wb.length?`<ul class="plain">${wb.map(([c,i])=>`<li><div><button type="button" class="lnk" data-open="${i}">${esc(c.n)}</button><p class="small mute">Last visit ${c.last} days ago, spent ${inr(c.ltv)}</p></div>${m.msgs?`<button type="button" class="btn sm" data-draft="${i}|${d.wbT}">Draft message</button>`:''}</li>`).join('')}</ul>`:'<p class="empty">Everyone has visited recently.</p>'}</div></div>`},
+
+contacts(){const d=D(),v=d.v,tags=[...new Set(d.contacts.flatMap(c=>c.tags))];
+return `<div class="cgrid"><div><div class="ctools"><label class="vis" for="cq">Search ${esc(lc(v.cs))}</label><input id="cq" type="search" placeholder="Name, phone, tag or detail" value="${esc(S.q)}"><button type="button" class="btn pri" id="addc">Add</button></div>
+<div class="chips">${tags.map(t=>`<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${S.tag===t}">${esc(t)}</button>`).join('')}</div>
+<div class="clist" id="clist">${listHTML()}</div></div><div id="cdet">${S.adding?addHTML():detHTML()}</div></div>`},
+
+pipeline(){const d=D(),v=d.v,C=d.contacts,last=d.stages.length-1,open=d.deals.filter(x=>x.s<last).reduce((a,x)=>a+x.v,0);
+return `<div class="ptop"><p><b class="num big2">${inr(open)}</b><br><span class="small mute">In open ${esc(lc(v.ds))}, not counting ${esc(d.stages[last])}</span></p>
+<form id="fdeal" class="dealf"><label class="vis" for="dt">${esc(v.d)} title</label><input id="dt" required placeholder="New ${esc(lc(v.d))}"><label class="vis" for="dc">${esc(v.c)}</label><select id="dc">${C.map((c,i)=>`<option value="${i}">${esc(c.n)}</option>`).join('')}</select><label class="vis" for="dv">Value in rupees</label><input id="dv" type="number" min="0" step="100" placeholder="Value in ₹" required><button class="btn pri">Add</button></form></div>
+<div class="board">${d.stages.map((s,si)=>{const ds=d.deals.map((x,i)=>[x,i]).filter(([x])=>x.s===si);return `<section class="col"><header><h4>${esc(s)}</h4><span class="small mute">${ds.length} ${esc(lc(ds.length===1?v.d:v.ds))}, ${inr(ds.reduce((a,[x])=>a+x.v,0))}</span></header>${ds.map(([x,i])=>`<article class="card"><h4>${esc(x.t)}</h4><button type="button" class="lnk small" data-open="${x.c}">${esc(C[x.c]?.n??'')}</button><p class="cv"><b>${inr(x.v)}</b><span class="${x.due<0&&si<last?'red':'mute'}">${si===last?'Closed':x.due<0?'Due '+(-x.due)+' days ago':x.due===0?'Due today':'Due '+dayStr(x.due)}</span></p><div class="acts"><button type="button" class="btn sm" data-move="${i}|-1" ${si===0?'disabled':''}>Back</button><button type="button" class="btn sm" data-move="${i}|1" ${si===last?'disabled':''}>Next</button></div></article>`).join('')||'<p class="empty small">Nothing here.</p>'}</section>`}).join('')}</div>
+<p class="small mute" style="margin:10px 0 0">Move a card to ${esc(d.trig?d.stages[d.trig[0]]??'':'')} to see an automation rule fire.</p>`},
+
+messages(){const d=D(),C=d.contacts,M=S.msg;if(!d.tpl[M.tpl])M.tpl=0;if(!C[M.c])M.c=0;const c=C[M.c],cd=d.deals.map((x,i)=>[x,i]).filter(([x])=>x.c===M.c);if(M.deal>=0&&!cd.some(([,i])=>i===M.deal))M.deal=-1;
+return `<div class="mgrid"><div><h3 class="vh">Templates</h3>${d.tpl.map((t,i)=>`<button type="button" class="tpl" data-tpl="${i}" aria-pressed="${i===M.tpl}">${esc(t.n)}</button>`).join('')}</div>
+<div><div class="mrow"><label for="mc">To<select id="mc">${C.map((x,i)=>`<option value="${i}" ${i===M.c?'selected':''}>${esc(x.n)}</option>`).join('')}</select></label><label for="md">About<select id="md"><option value="-1">Their latest ${esc(lc(d.v.d))}</option>${cd.map(([x,i])=>`<option value="${i}" ${i===M.deal?'selected':''}>${esc(x.t)}</option>`).join('')}</select></label></div>
+<label for="mt" class="lab">Message to ${esc(c.n)}, ${esc(c.ph)}</label><textarea id="mt" rows="5">${esc(fillT())}</textarea>
+<div class="mact"><button type="button" class="btn pri" id="mcopy">Copy message</button><p class="small mute">In the finished app this button opens WhatsApp with the text ready, and you press send. Nothing is sent from this model.</p></div>
+<details class="tedit"><summary>Edit the template</summary><p class="small mute">Fill-in fields: {first} {name} {shop} {deal} {due} {appt} {occasion}</p><label class="vis" for="mtpl">Template text</label><textarea id="mtpl" rows="4">${esc(d.tpl[M.tpl].b)}</textarea></details></div></div>`},
+
+reports(){const d=D(),v=d.v,m=d.mods,C=d.contacts;
+const mon=d.months.map((x,i)=>[new Date(T0.getFullYear(),T0.getMonth()-6+i,1).toLocaleDateString('en-IN',{month:'short'}),x]);
+const bi=mon.reduce((b,x,i)=>x[1]>mon[b][1]?i:b,0);
+const top=[...C].sort((a,b)=>b.ltv-a.ltv).slice(0,5).map(c=>[c.n,c.ltv]);
+const pipe=d.stages.map((s,si)=>[s,d.deals.filter(x=>x.s===si).reduce((a,x)=>a+x.v,0)]);
+const dues=C.filter(c=>c.due>0).sort((a,b)=>b.due-a.due).map(c=>[c.n,c.due]);
+return `<div class="rgrid">
+<section class="panel"><h3>${esc(mon[bi][0])} was the best month, at ${inr(mon[bi][1])}</h3><p class="small mute">Sales in each of the last six months</p>${bars(mon,inr,bi)}</section>
+<section class="panel"><h3>${d.repeat}% of sales came from returning ${esc(lc(v.cs))}</h3><p class="small mute">${d.repeat>=50?'Keeping them coming back matters more than finding new ones.':'Few come back in this trade, so referrals are the repeat business.'}</p><div class="split" title="Returning ${d.repeat}%, new ${100-d.repeat}%"><i style="width:${d.repeat}%"></i></div><p class="small">Returning ${d.repeat}% (dark), new ${100-d.repeat}% (grey)</p></section>
+<section class="panel"><h3>${esc(d.src[0][0])} brings the most new ${esc(lc(v.cs))}</h3><p class="small mute">Share of new ${esc(lc(v.cs))}, last 90 days</p>${bars(d.src,x=>x+'%',0)}</section>
+<section class="panel"><h3>Top ${esc(lc(v.cs))} by lifetime value</h3><p class="small mute">Everything they have spent with you</p>${bars(top,inr,0)}</section>
+${m.pipe?`<section class="panel"><h3>Money waiting in each stage</h3><p class="small mute">Value of ${esc(lc(v.ds))} in each column of the board</p>${bars(pipe,inr,-1)}</section>`:''}
+${m.dues?`<section class="panel"><h3>${inr(dues.reduce((a,x)=>a+x[1],0))} is owed by ${dues.length} ${esc(lc(dues.length===1?v.c:v.cs))}</h3><p class="small mute">Largest first</p>${dues.length?bars(dues,inr,0):'<p class="empty">Nobody owes you money.</p>'}</section>`:''}
+</div>`},
+
+setup(){const d=D(),v=d.v;
+const W=[['c','One contact is a'],['cs','Many contacts are'],['d','One board item is a'],['ds','Many board items are'],['a','One booking is a'],['as','Many bookings are']];
+const MO=[['appts','Bookings'],['pipe','Board (pipeline)'],['msgs','Messages'],['loyalty','Loyalty points'],['dues','Credit and dues']];
+return `<p class="mute">This is how one app becomes many. Each change here updates the other screens at once.</p><div class="sgrid">
+<section class="panel"><h3>Words</h3><div class="wgrid">${W.map(([k,l])=>`<label for="w_${k}">${l}<input id="w_${k}" data-word="${k}" value="${esc(v[k])}"></label>`).join('')}</div></section>
+<section class="panel"><h3>Modules</h3>${MO.map(([k,l])=>`<label class="tog"><input type="checkbox" data-mod="${k}" ${d.mods[k]?'checked':''}><span>${l}</span></label>`).join('')}</section>
+<section class="panel"><h3>Stages of the board</h3><ol class="stg">${d.stages.map((s,i)=>`<li><label class="vis" for="sg${i}">Stage ${i+1}</label><input id="sg${i}" data-stage="${i}" value="${esc(s)}"> <button type="button" class="btn sm" data-delstage="${i}" ${d.deals.some(x=>x.s===i)||d.stages.length<3?'disabled title="Only empty stages can be removed"':''}>Remove</button></li>`).join('')}</ol><button type="button" class="btn" id="addstage">Add a stage</button></section>
+<section class="panel"><h3>Extra fields on each ${esc(lc(v.c))}</h3><ul class="plain">${d.fields.map((f,i)=>`<li><span>${esc(f)}</span><button type="button" class="btn sm" data-delfield="${i}">Remove</button></li>`).join('')}</ul><form id="faddf" class="dealf"><label class="vis" for="nf">New field</label><input id="nf" required placeholder="For example: Anniversary"><button class="btn pri">Add field</button></form></section>
+</div><p style="margin-top:20px"><button type="button" class="btn" id="resetp">Reset ${esc(d.label)} to its preset</button></p>`}
+};
+
+function renderHead(){const d=D(),v=d.v,m=d.mods;
+$('#presets').innerHTML=Object.keys(PRE).map(k=>`<button type="button" data-preset="${k}" aria-pressed="${k===S.key}">${esc(PRE[k].label)}</button>`).join('');
+$('#shop').textContent=d.shop;
+const tabs=[['today','Today'],['contacts',v.cs],m.pipe?['pipeline',v.ds]:0,m.msgs?['messages','Messages']:0,['reports','Reports'],['setup','Setup']].filter(Boolean);
+if(!tabs.some(t=>t[0]===S.view))S.view='today';
+$('#tabs').innerHTML=tabs.map(t=>`<button type="button" role="tab" data-view="${t[0]}" aria-selected="${t[0]===S.view}">${esc(t[1])}</button>`).join('')}
+function renderView(){$('#view').innerHTML=VIEWS[S.view]();store.set('cc-view',S.view)}
+function renderApp(){renderHead();renderView();store.set('cc-preset',S.key)}
+
+let tT;
+function toast(msg,act,fn){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${act?`<button type="button" class="btn sm" id="tact">${esc(act)}</button>`:''}`;t.hidden=false;if(act)$('#tact').onclick=()=>{t.hidden=true;fn()};clearTimeout(tT);tT=setTimeout(()=>{t.hidden=true},7000)}
+async function copyText(txt,fb){try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it wherever you need it.')}catch(e){const a=$(fb);a.hidden=false;a.value=txt;a.focus();a.select();toast('Copying was blocked here. The text is selected: press Ctrl+C.')}}
+
+/* Trade matrix */
+const TRADES=['Boutique','Clinic or hospital','Grocery store','Interior studio','Salon and spa','Gym or fitness studio','Tutor or coaching centre','Repair workshop'];
+const MATRIX=[
+['A contact is a','Customer','Patient','Household','Client','Guest','Member','Student and parent','Customer and vehicle'],
+['The board tracks','Orders and alterations','Treatment plans','Delivery orders','Projects','Packages','Memberships','Enrolments','Job cards'],
+['Its stages','Enquiry, trial, alteration, ready, delivered','Advised, estimate, scheduled, in treatment, completed','Placed, packed, out for delivery, delivered, paid','Lead, site visit, design, quote sent, execution, handover','Booked, in service, done, rebook due','Trial, joined, active, renewal due, lapsed','Enquiry, demo class, enrolled, fees due, completed','Received, diagnosed, approved, repaired, delivered'],
+['Bookings are','Fittings','Appointments','Delivery slots','Site visits','Appointments','Classes and PT sessions','Classes','Pickup and drop'],
+['Extra fields','Size, fit notes, style','Age, blood group, allergies, doctor','Address, household size, credit limit','Property, area, budget, style','Hair type, colour formula, skin notes','Goal, weight, plan, trainer','Grade, subjects, parent’s phone','Vehicle number, model, odometer'],
+['Money','Bills, advances, points','Fees, packages, insurance','Monthly credit (khata)','Quotes, milestone payments','Prepaid packages','Membership fees','Monthly fees, instalments','Estimates, job invoices'],
+['Signature message','Your order is ready','Time for your follow-up','Your monthly statement','Milestone payment due','Time to rebook','Membership ends in 7 days','Fees due on the 5th','Service due at 10,000 km']];
+$('#matrix').innerHTML=`<thead><tr><th>Dial</th>${TRADES.map(t=>`<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${MATRIX.map(r=>`<tr><th>${esc(r[0])}</th>${r.slice(1).map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+
+/* Feature catalogue */
+const TR={B:'Boutique',C:'Clinic',G:'Grocery',I:'Interior',S:'Salon',F:'Fitness',T:'Tutoring',R:'Repair'};
+const AREAS=[
+['Contacts',[['Quick add with name and phone','Add a customer at the counter in about ten seconds; fill in the rest later.','S','Core',''],['Duplicate check by phone','Warns when a number already exists and offers to merge the two records.','S','Core',''],['Tags and saved segments','Labels such as VIP, Bridal or Diabetic, and saved filters like no visit in 60 days.','S','Core',''],['Custom fields per trade','Size, allergies, site address or vehicle number, set by the preset and editable.','M','Core',''],['Import from Excel, CSV and phone contacts','Bring the existing notebook or sheet in on day one, with a step to match columns.','M','Core',''],['Birthdays and anniversaries','Dates on the profile, with reminders and a greeting ready to send.','S','Core','B C G S F'],['Lifetime value and visit count','Worked out automatically from bills and logged visits.','S','Core',''],['Household and family links','Group family members; link a student to a parent or a patient to a carer.','M','Next','C G T'],['Photos and files on a profile','Measurement sheets, prescriptions, site photos, signed quotes.','M','Next',''],['Consent and contact preferences','Record agreement to receive messages, preferred channel and language.','S','Next',''],['Self sign-up by QR code','The customer scans a code at the counter and fills in their own details.','L','Later','']]],
+['Timeline and notes',[['One timeline per contact','Visits, calls, messages, bills and notes in date order on one screen.','M','Core',''],['Log a visit or call in two taps','Pick the type, type a line, save; the time is stamped for you.','S','Core',''],['Pinned alerts','Notes such as allergic to latex or pays late, shown at the top every time.','S','Core',''],['Voice notes to text','Speak a note after the customer leaves and it is typed for you.','M','Later','']]],
+['Board (pipeline)',[['Board with trade stages','Orders, treatment plans or projects move across columns set by the preset.','M','Core',''],['Value and expected date','See the money in each stage and what should close this week.','S','Core',''],['Lost reasons','Record why a quote did not go ahead: price, timing, chose someone else.','S','Next','I R C'],['Stage checklists','Steps that must be done before moving on, such as measurements taken.','M','Next','B I R'],['Projects with milestones','Long jobs with stage payments, site photos and a handover list.','L','Later','I R']]],
+['Bookings',[['Day and week calendar','Fittings, appointments, classes or site visits in one view.','M','Next',''],['Booking reminders','A message the day before; mark the reply as confirmed.','S','Next',''],['No-show tracking','Count missed bookings; ask repeat no-shows for an advance.','S','Later','C S F T'],['Rooms, chairs and staff','Book a trial room, a doctor, a chair or a trainer without clashes.','M','Later','C S F'],['Recurring bookings','Weekly classes, monthly check-ups, fortnightly deliveries.','M','Later','C F T G'],['Walk-in token queue','Token numbers for the waiting area, with the expected wait.','M','Later','C S R']]],
+['Tasks and Today',[['Today screen','Bookings, follow-ups, dues and occasions in one list each morning.','M','Core',''],['Follow-up tasks with due dates','Call back, send a quote, check on a delivery; overdue ones turn red.','S','Core',''],['Win-back list','Customers not seen in 60 or 90 days, with a message ready.','S','Core',''],['Snooze and repeat','Push a task to tomorrow or repeat it every month.','S','Next','']]],
+['Sales and money',[['Quotes and estimates','An itemised quote that becomes a bill in one click.','M','Next','I R C'],['Bills with GST','Tax-correct invoices with your GSTIN and HSN or SAC codes.','L','Next',''],['Advances and part payments','Advance at order, balance at delivery, always visible on the profile.','M','Next',''],['Credit ledger (khata)','A running balance per customer with a monthly statement.','M','Next','G R'],['UPI QR on bills and reminders','The customer scans and pays; you mark it paid.','S','Next',''],['Payment reminders','A polite reminder with the amount and how to pay.','S','Next',''],['Export for your accountant','Sales and payments as Excel or CSV for Tally or your CA.','S','Next',''],['Packages and memberships','Prepaid sessions, visits left and expiry date.','M','Later','C S F T'],['Day-end cash summary','Cash, UPI and card totals at closing time.','S','Later','B G S R']]],
+['Catalogue and stock',[['Products and services list','Name, price, tax rate and unit, used in quotes and bills.','S','Next',''],['Sizes, colours and pack sizes','Variants for clothing and groceries.','M','Later','B G'],['Stock levels and low-stock alert','Know what is running out before a customer asks.','M','Later','B G'],['Barcode scanning','Add items to a bill with a USB scanner.','M','Later','B G'],['Who bought this','List customers who bought an item; tell them when it is back.','S','Later','B G']]],
+['Messages',[['Templates with fill-in fields','Name, amount, date and order filled in from the record.','S','Core',''],['WhatsApp click-to-chat','Opens WhatsApp with the message ready; you press send.','S','Core',''],['Messages saved on the timeline','Every message sent is recorded against the customer.','S','Next',''],['Send to a segment, one by one','A festival offer to VIP customers, stepping through the list.','M','Next',''],['Festival and occasion calendar','Diwali, Eid, Christmas, Pongal and Onam greetings ready in advance.','S','Later',''],['Templates in local languages','Hindi, Tamil, Marathi and more, chosen per customer.','M','Later',''],['SMS, email and the official WhatsApp platform','Automatic sending, with opt-in and approved templates.','L','Later','']]],
+['Loyalty and referrals',[['Referral tracking','Who referred whom, and the reward owed to the referrer.','S','Next',''],['Feedback and review requests','After a visit, ask for a rating and share your Google review link.','S','Next',''],['Points per purchase','For example 1 point per ₹100, redeemed at billing.','M','Later','B G S'],['Tiers','Silver, Gold and Platinum by yearly spend, with perks.','S','Later','B S F']]],
+['Reports',[['Top customers','By spend and by visits.','S','Core',''],['Sales trend','By day, week and month, against the same time last year.','S','Next',''],['New and returning customers','Share of sales from people who came back.','S','Next',''],['Lead sources','Walk-in, Instagram, referral or Google: which brings paying customers.','S','Next',''],['Dues ageing','Money owed for 0 to 30, 31 to 60 and over 60 days.','S','Next',''],['RFM segments','Champions, loyal, at risk and lost, scored on recency, frequency and money.','M','Later',''],['Board conversion','How many enquiries become orders, and where they drop off.','M','Later','I B R'],['Booking use and no-shows','Busy hours, empty slots and missed bookings.','M','Later','C S F']]],
+['Automations',[['Occasion reminders','A task and a drafted greeting three days before a birthday.','S','Next',''],['Message on stage change','When an order reaches Ready, the pickup message is drafted.','M','Next',''],['Inactivity rule','No visit in a set number of days adds the customer to Win back.','S','Next',''],['Renewal and service-due reminders','Memberships, packages, warranties and servicing by date or kilometres.','M','Later','F S R C'],['Build your own rules','Pick a trigger, a condition and an action.','L','Later','']]],
+['Setup, data and trust',[['Trade presets','Pick a business type and get its words, fields, stages and templates.','M','Core',''],['Rename anything','Customer becomes Patient, Member or Client everywhere.','S','Core',''],['Field and stage editor','Add a field, rename or reorder stages, with no developer needed.','M','Core',''],['Module switches','Turn off what this business does not need.','S','Core',''],['Works offline','All data on the device; internet only for backups and messages.','M','Core',''],['Automatic daily backups','Dated backup files, the last seven kept, one-click restore.','M','Core',''],['Export everything','All data as CSV or Excel at any time; no lock-in.','S','Core',''],['PIN lock and privacy mode','Lock the app; hide amounts when a customer can see the screen.','S','Next',''],['Encrypted cloud backup','Encrypted on the device, then copied to Google Drive or OneDrive.','M','Next',''],['Print and PDF','Bills, statements, job cards and receipts.','M','Next',''],['Large text and dark mode','Easier to read at a bright counter or late at night.','S','Later',''],['Phone companion app','See Today and log visits from your phone.','L','Later',''],['Sync between your own devices','Desktop and phone share one set of data.','L','Later','']]],
+['AI assist',[['Customer summary','A short summary of a customer’s history before they walk in.','M','Later',''],['Message drafts','A follow-up written in the customer’s language and your tone.','M','Later',''],['Who to call today','Suggestions ranked by value, risk of losing them and promises due.','M','Later',''],['Photo to contacts','Turn a photographed register page or visiting card into records.','M','Later','']]]];
+const EFF={S:.5,M:1,L:3},SUG={Core:'Must',Next:'Should',Later:'Could'},DEC=['Must','Should','Could','Skip'];
+const slug=s=>lc(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const FEAT=[];AREAS.forEach(([a,list])=>list.forEach(f=>FEAT.push({a,n:f[0],d:f[1],e:f[2],p:f[3],t:f[4],id:slug(f[0])})));
+const EKEY='cc-eval-v1';
+let E=store.get(EKEY,null);if(!E||typeof E!=='object'){E={};FEAT.forEach(f=>{E[f.id]=SUG[f.p]})}
+const saveE=()=>store.set(EKEY,E);
+const F={a:'',t:'',dec:'',q:''};
+const wk=w=>w<1?'a few days':w<1.5?'about a week':`about ${Math.round(w)} weeks`;
+const trTxt=t=>t?t.split(' ').map(x=>TR[x]).join(', '):'All trades';
+$('#fa').insertAdjacentHTML('beforeend',AREAS.map(([a])=>`<option>${esc(a)}</option>`).join(''));
+$('#ft').insertAdjacentHTML('beforeend',Object.entries(TR).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join(''));
+const rowF=f=>`<div class="fr"><div><h4>${esc(f.n)}</h4><p>${esc(f.d)}</p><div class="meta"><span>Effort ${f.e}</span><span>${f.p}</span><span>${esc(trTxt(f.t))}</span></div></div><div class="dec" role="group" aria-label="Mark for ${esc(f.n)}">${DEC.map(k=>`<button type="button" data-dec="${f.id}|${k}" data-k="${k}" aria-pressed="${E[f.id]===k}">${k}</button>`).join('')}</div></div>`;
+function renderTally(){const t=DEC.map(k=>{const fs=FEAT.filter(f=>E[f.id]===k);return[k,fs.length,fs.reduce((s,f)=>s+EFF[f.e],0)]});const und=FEAT.filter(f=>!E[f.id]).length;
+$('#tally').innerHTML=t.map(([k,n,w])=>`<div class="tal ${k}"><b class="num">${n}</b><span>${k}${k!=='Skip'&&n?`, ${wk(w)}`:''}</span></div>`).join('')+`<div class="tal"><b class="num">${und}</b><span>Undecided</span></div>`}
+function renderFeat(){const q=lc(F.q);
+const vis=FEAT.filter(f=>(!F.a||f.a===F.a)&&(!F.t||!f.t||f.t.split(' ').includes(F.t))&&(!F.dec||(F.dec==='Undecided'?!E[f.id]:E[f.id]===F.dec))&&(!q||lc(f.n+' '+f.d+' '+f.a).includes(q)));
+const g=AREAS.map(([a])=>[a,vis.filter(f=>f.a===a)]).filter(x=>x[1].length);
+$('#flist').innerHTML=g.length?g.map(([a,fs])=>`<div class="fgroup"><h3><span>${esc(a)}</span><span class="small mute">${fs.length} ${fs.length===1?'feature':'features'}</span></h3>${fs.map(rowF).join('')}</div>`).join(''):'<p class="empty" style="margin-top:20px">No features match these filters.</p>';
+renderTally()}
+function shortlist(){let o='Counter CRM feature shortlist\n';DEC.forEach(k=>{const fs=FEAT.filter(f=>E[f.id]===k);if(!fs.length)return;o+=`\n${k} (${fs.length})\n`+fs.map(f=>`- ${f.a}: ${f.n} (effort ${f.e}, ${f.p})`).join('\n')+'\n'});const u=FEAT.filter(f=>!E[f.id]).length;if(u)o+=`\nUndecided: ${u}\n`;return o}
+const csvq=s=>'"'+String(s).replace(/"/g,'""')+'"';
+const csv=()=>['Area,Feature,Description,Effort,Phase,Trades,Mark',...FEAT.map(f=>[f.a,f.n,f.d,f.e,f.p,trTxt(f.t),E[f.id]||''].map(csvq).join(','))].join('\r\n');
+
+/* Build phases */
+$('#phases').innerHTML=[['Core','Core: memory','Contacts, timeline, Today, board, presets, backups and export. Enough for an owner to retire the notebook.'],['Next','Next: money and bookings','Calendar, quotes, GST bills, payments and dues, reminders, basic reports and the first automations.'],['Later','Later: habits and reach','Loyalty, packages, stock, RFM, rule builder, phone app, device sync and AI assist.']].map(([p,h,txt])=>{const fs=FEAT.filter(f=>f.p===p),w=fs.reduce((s,f)=>s+EFF[f.e],0);return `<div class="ph"><h3>${h}</h3><b class="num">${fs.length} features</b><p class="mute small" style="margin:2px 0 10px">Roughly ${Math.round(w)} weeks for one developer</p><p>${txt}</p></div>`}).join('');
+
+/* Calculator */
+const CALC={boutique:[4500000,45,8,40000,50,4,300,6000],clinic:[4000000,60,6,25000,50,5,400,6000],grocery:[12000000,12,4,80000,50,5,200,6000],interior:[8000000,25,5,100000,50,4,500,6000]};
+const CID=['r_rev','r_mar','r_up','r_wo','r_sv','r_hr','r_hv','r_pr'];
+function calc(){const [rev,mar,up,wo,sv,hr,hv,pr]=CID.map(id=>Math.max(0,parseFloat($('#'+id).value)||0));const a=rev*up/100*mar/100,b=wo*sv/100,c=hr*52*hv,tot=a+b+c;
+$('#r_tot').textContent=inr(tot);
+$('#r_x').textContent=pr>0?(tot>=pr?`About ${Math.floor(tot/pr)} times its price of ${inr(pr)} a year`:`Less than its price of ${inr(pr)} a year: rethink the price or the pitch`):'Set a price to compare';
+$('#r_rows').innerHTML=[['Extra sales from follow-ups, at your margin',`${inr(rev)} × ${up}% × ${mar}%`,a],['Dues you no longer write off',`${inr(wo)} × ${sv}%`,b],['Time saved searching and chasing',`${hr} hours × 52 weeks × ${inr(hv)}`,c]].map(r=>`<div class="rr"><span>${esc(r[0])}<small>${esc(r[1])}</small></span><b>${inr(r[2])}</b></div>`).join('')}
+
+/* Events */
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ds=b.dataset,d=D();
+if(ds.preset){S.key=ds.preset;S.adding=false;S.q='';S.tag='';S.msg={tpl:0,c:0,deal:-1};renderApp();return}
+if(ds.view){S.view=ds.view;S.adding=false;renderApp();return}
+if(ds.open!==undefined){S.view='contacts';S.sel[S.key]=+ds.open;S.adding=false;S.q='';S.tag='';renderApp();$('#app').scrollIntoView({block:'start'});return}
+if(ds.pick!==undefined){S.sel[S.key]=+ds.pick;S.adding=false;$('#clist').innerHTML=listHTML();$('#cdet').innerHTML=detHTML();if(innerWidth<760)$('#cdet').scrollIntoView({block:'start'});return}
+if(ds.tag!==undefined){S.tag=S.tag===ds.tag?'':ds.tag;document.querySelectorAll('[data-tag]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.tag===S.tag));$('#clist').innerHTML=listHTML();return}
+if(ds.draft){const [c,t]=ds.draft.split('|').map(Number);S.msg={tpl:t,c,deal:-1};S.view='messages';renderApp();$('#app').scrollIntoView({block:'start'});return}
+if(ds.move){const [i,dir]=ds.move.split('|').map(Number),x=d.deals[i];x.s=Math.max(0,Math.min(d.stages.length-1,x.s+dir));renderView();
+if(dir>0&&d.trig&&x.s===d.trig[0]&&d.mods.msgs&&d.tpl[d.trig[1]]){const tp=d.trig[1];toast(`Rule fired: when a ${lc(d.v.d)} reaches ${d.stages[x.s]}, draft “${d.tpl[tp].n}” for ${d.contacts[x.c].n}.`,'Open draft',()=>{S.msg={tpl:tp,c:x.c,deal:i};S.view='messages';renderApp()})}else toast(`${x.t} moved to ${d.stages[x.s]}.`);return}
+if(b.id==='addc'){S.adding=true;$('#clist').innerHTML=listHTML();$('#cdet').innerHTML=addHTML();$('#an').focus();return}
+if(b.id==='cancel'){S.adding=false;$('#clist').innerHTML=listHTML();$('#cdet').innerHTML=detHTML();return}
+if(ds.tpl!==undefined){S.msg.tpl=+ds.tpl;renderView();return}
+if(b.id==='mcopy'){copyText($('#mt').value,'#mt');return}
+if(b.id==='addstage'){d.stages.push('New stage');renderView();return}
+if(ds.delstage!==undefined){const i=+ds.delstage;if(d.deals.some(x=>x.s===i)||d.stages.length<3)return;d.stages.splice(i,1);d.deals.forEach(x=>{if(x.s>i)x.s--});if(d.trig){if(d.trig[0]===i)d.trig=null;else if(d.trig[0]>i)d.trig=[d.trig[0]-1,d.trig[1]]}renderView();return}
+if(ds.delfield!==undefined){const i=+ds.delfield;d.fields.splice(i,1);d.contacts.forEach(c=>c.f.splice(i,1));renderView();return}
+if(b.id==='resetp'){const old=S.data[S.key];S.data[S.key]=fresh(S.key);renderApp();toast(`${old.label} is back to its preset.`,'Undo',()=>{S.data[S.key]=old;renderApp()});return}
+if(ds.dec){const [id,k]=ds.dec.split('|');if(E[id]===k)delete E[id];else E[id]=k;saveE();b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(E[id]===x.dataset.k)));renderTally();return}
+if(b.id==='fsug'){let n=0;FEAT.forEach(f=>{if(!E[f.id]){E[f.id]=SUG[f.p];n++}});saveE();renderFeat();toast(n?`Filled ${n} blank ${n===1?'mark':'marks'} with the suggestion.`:'Every feature already has a mark.');return}
+if(b.id==='fclr'){const old={...E};E={};saveE();renderFeat();toast('All marks cleared.','Undo',()=>{E=old;saveE();renderFeat()});return}
+if(b.id==='fcopy'){copyText(shortlist(),'#copyfb');return}
+if(b.id==='fcsv'){if(!DL)return;DL.save({filename:'counter-crm-features.csv',data:csv()}).then(r=>{if(r&&r.status==='saved')toast('CSV saved.')}).catch(err=>{if(err&&err.code==='declined')return;toast('The file could not be saved here. Use Copy shortlist instead.')});return}
+if(ds.calc){CALC[ds.calc].forEach((v,i)=>{$('#'+CID[i]).value=v});calc();return}
+});
+document.addEventListener('change',e=>{const t=e.target,ds=t.dataset;
+if(ds.task!==undefined){D().tasks[+ds.task].done=t.checked;renderView();return}
+if(t.id==='mc'){S.msg.c=+t.value;S.msg.deal=-1;renderView();return}
+if(t.id==='md'){S.msg.deal=+t.value;$('#mt').value=fillT();return}
+if(ds.mod){D().mods[ds.mod]=t.checked?1:0;renderHead();return}
+if(ds.stage!==undefined){const d=D(),v=t.value.trim();if(v)d.stages[+ds.stage]=v;else t.value=d.stages[+ds.stage];return}
+if(t.id==='fa'){F.a=t.value;renderFeat();return}
+if(t.id==='ft'){F.t=t.value;renderFeat();return}
+if(t.id==='fd'){F.dec=t.value;renderFeat();return}
+});
+document.addEventListener('input',e=>{const t=e.target,ds=t.dataset;
+if(t.id==='cq'){S.q=t.value;$('#clist').innerHTML=listHTML();return}
+if(ds.word){const v=t.value.trim();if(v){D().v[ds.word]=v;renderHead()}return}
+if(t.id==='mtpl'){D().tpl[S.msg.tpl].b=t.value;$('#mt').value=fillT();return}
+if(t.id==='fq'){F.q=t.value;renderFeat();return}
+if(CID.includes(t.id)){calc();return}
+});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=D();
+if(f.id==='fadd'){const n=$('#an').value.trim(),ph=$('#ap').value.trim();if(!n)return;
+const dup=ph?d.contacts.findIndex(c=>c.ph.replace(/\D/g,'')===ph.replace(/\D/g,'')):-1;
+if(dup>=0){S.adding=false;S.sel[S.key]=dup;$('#clist').innerHTML=listHTML();$('#cdet').innerHTML=detHTML();toast(`That number already belongs to ${d.contacts[dup].n}, so their record is open instead.`);return}
+d.contacts.push({n,ph:ph||'No phone yet',tags:$('#at').value.split(',').map(s=>s.trim()).filter(Boolean),src:$('#asrc').value,last:0,visits:1,ltv:0,due:0,occ:null,f:[...document.querySelectorAll('[data-af]')].map(x=>x.value.trim()),pin:'',tl:[{ts:Date.now(),k:'Note',t:'Added to '+d.shop}]});
+S.adding=false;S.sel[S.key]=d.contacts.length-1;S.q='';S.tag='';renderView();toast(`${n} added.`);return}
+if(f.id==='flog'){const c=d.contacts[S.sel[S.key]??0],k=$('#lk').value,t=$('#lt').value.trim();if(!c||!t)return;c.tl.unshift({ts:Date.now(),k,t});if(k==='Visit'){c.last=0;c.visits++}$('#cdet').innerHTML=detHTML();$('#clist').innerHTML=listHTML();return}
+if(f.id==='fdeal'){const t=$('#dt').value.trim();if(!t)return;d.deals.push({c:+$('#dc').value,t,v:Math.max(0,+$('#dv').value||0),s:0,due:7});renderView();toast(`${t} added to ${d.stages[0]}.`);return}
+if(f.id==='faddf'){const n=$('#nf').value.trim();if(!n)return;d.fields.push(n);renderView();toast(`${n} now appears on every ${lc(d.v.c)}.`);return}
+});
+
+/* Start */
+renderApp();renderFeat();calc();
+let DL=null;
+(async()=>{try{DL=await window.claude?.use?.('downloads')}catch(err){DL=null}if(DL)$('#fcsv').hidden=false})();
+}
+</script>
+</body>
+</html>
