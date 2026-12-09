@@ -5,9 +5,10 @@
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithApp } from "@/components/contacts/test-helpers";
+import { installResizeObserver } from "@/components/layout/fake-app";
 import { getSampleInfo, getToday, type Today } from "@/lib/api";
 
 import { SettingsPage } from "./settings-page";
@@ -35,6 +36,8 @@ function today(contacts: number): Today {
     counts: { open: 0, overdue: 0, loggedToday: 0, contacts },
   };
 }
+
+beforeAll(installResizeObserver);
 
 describe("Settings sample data card", () => {
   beforeEach(() => {
