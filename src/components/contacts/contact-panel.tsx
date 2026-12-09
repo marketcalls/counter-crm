@@ -1,5 +1,5 @@
 import { Clock, House, Maximize2, Plus, SquareCheck, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { ContactFollowUps } from "@/components/followups/contact-followups";
 import { Timeline } from "@/components/timeline/timeline";
@@ -29,13 +29,19 @@ export function ContactPanel({ contactId, tab }: { contactId: number; tab: "home
   const { openContact, closePanel, setExpanded, openQuickAdd, refresh } = useApp();
   const { detail, applySaved } = useContactDetail(contactId);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [focusComposer, setFocusComposer] = useState(0);
+  const focusComposer = useRef(false);
 
-  // "Log activity" switches to the Timeline tab, then puts the cursor in the composer.
+  // "Log activity" switches to the Timeline tab, then puts the cursor in the
+  // composer once it is on screen (one time only, so later re-fetches do not
+  // move the focus).
   useEffect(() => {
-    if (focusComposer === 0 || tab !== "timeline") return;
-    rootRef.current?.querySelector<HTMLInputElement>('[data-slot="timeline-input"]')?.focus();
-  }, [focusComposer, tab, detail]);
+    if (!focusComposer.current || tab !== "timeline") return;
+    const input = rootRef.current?.querySelector<HTMLInputElement>('[data-slot="timeline-input"]');
+    if (input) {
+      input.focus();
+      focusComposer.current = false;
+    }
+  });
 
   const header = (name: string | null) => (
     <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border-light px-3">
@@ -80,7 +86,7 @@ export function ContactPanel({ contactId, tab }: { contactId: number; tab: "home
   const { contact, interactions, tasks } = detail;
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 flex-col" aria-label={contact.name}>
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       {header(contact.name)}
 
       <Tabs
@@ -126,8 +132,9 @@ export function ContactPanel({ contactId, tab }: { contactId: number; tab: "home
           <Button
             size="sm"
             onClick={() => {
+              // openContact always re-renders the panel, which runs the focus effect.
+              focusComposer.current = true;
               openContact(contactId, "timeline");
-              setFocusComposer((n) => n + 1);
             }}
           >
             <Plus />
