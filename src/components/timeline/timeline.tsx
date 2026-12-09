@@ -1,9 +1,68 @@
-import type { Interaction } from "@/lib/api";
+import { Clock, Ellipsis, MessageCircle, PhoneCall, Store, StickyNote, Trash, type LucideIcon } from "lucide-react";
+import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { toast } from "sonner";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  addInteraction,
+  deleteInteraction,
+  errorMessage,
+  INTERACTION_KINDS,
+  type Interaction,
+  type InteractionKind,
+} from "@/lib/api";
+import { useApp } from "@/lib/app-state";
+import { dayGroupLabel, timeLabel } from "@/lib/format";
+
+/** Icons from design.md 4.8. */
+export const KIND_ICONS: Record<InteractionKind, LucideIcon> = {
+  Visit: Store,
+  Call: PhoneCall,
+  WhatsApp: MessageCircle,
+  Note: StickyNote,
+};
+
+type DayGroup = { label: string; entries: Interaction[] };
+
+/** Newest first, then grouped by local day ("Today", "Yesterday", "Sun 6 Dec"). */
+export function groupByDay(interactions: Interaction[], now: Date = new Date()): DayGroup[] {
+  const sorted = [...interactions].sort((a, b) => {
+    const diff = new Date(b.at).getTime() - new Date(a.at).getTime();
+    return diff !== 0 ? diff : b.id - a.id;
+  });
+  const groups: DayGroup[] = [];
+  for (const entry of sorted) {
+    const label = dayGroupLabel(entry.at, now);
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.entries.push(entry);
+    else groups.push({ label, entries: [entry] });
+  }
+  return groups;
+}
 
 /**
- * Timeline tab (prd.md F6): composer on top, entries grouped by day.
- * Call onChange after logging or deleting so the parent re-fetches.
- * Owner: contacts. Placeholder from Foundation.
+ * Timeline tab (prd.md F6, design.md 5.7): a composer (kind, note, Log) on
+ * top and the contact's entries below, newest first, grouped by day. Calls
+ * onChange (and refresh) after logging or deleting an entry.
  */
 export function Timeline({
   contactId,
@@ -14,9 +73,189 @@ export function Timeline({
   interactions: Interaction[];
   onChange: () => void;
 }) {
+  const { refresh } = useApp();
+  const [kind, setKind] = useState<InteractionKind>("Visit");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Interaction | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const groups = useMemo(() => groupByDay(interactions), [interactions]);
+
+  async function log(e?: FormEvent) {
+    e?.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    try {
+      await addInteraction(contactId, kind, note.trim());
+      setNote("");
+      onChange();
+      refresh();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSaving(false);
+      inputRef.current?.focus();
+    }
+  }
+
+  async function confirmDelete(e: MouseEvent) {
+    e.preventDefault();
+    if (!pendingDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteInteraction(pendingDelete.id);
+      setPendingDelete(null);
+      toast.success("Entry deleted");
+      onChange();
+      refresh();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
-    <div className="p-3 text-text-tertiary" data-contact={contactId} onDoubleClick={onChange}>
-      {interactions.length === 0 ? "No activity yet. Log the first visit or call." : `${interactions.length} entries`}
+    <div className="flex flex-col gap-4">
+      <form
+        onSubmit={log}
+        className="flex flex-col gap-2 rounded-sm border border-border bg-muted p-2"
+        aria-label="Log activity"
+      >
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={kind}
+          onValueChange={(v) => {
+            if (v) setKind(v as InteractionKind);
+          }}
+          aria-label="Kind"
+        >
+          {INTERACTION_KINDS.map((k) => {
+            const Icon = KIND_ICONS[k];
+            return (
+              <ToggleGroupItem key={k} value={k} aria-label={k} className="bg-background">
+                <Icon strokeWidth={1.6} aria-hidden />
+                {k}
+              </ToggleGroupItem>
+            );
+          })}
+        </ToggleGroup>
+        <div className="flex items-center gap-2">
+          <Input
+            ref={inputRef}
+            data-slot="timeline-input"
+            className="h-7"
+            placeholder="What happened?"
+            aria-label="What happened?"
+            value={note}
+            maxLength={2000}
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter submits through the form; Ctrl+Enter does the same (design.md section 7).
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                void log();
+              }
+            }}
+          />
+          <Button type="submit" size="sm" disabled={saving}>
+            Log
+          </Button>
+        </div>
+      </form>
+
+      {groups.length === 0 ? (
+        <EmptyState icon={Clock} title="No activity yet" description="Log the first visit or call." />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {groups.map((group) => (
+            <section key={group.label} aria-label={group.label}>
+              <h3 className="mb-2 text-xs font-semibold text-text-tertiary">{group.label}</h3>
+              <ol className="flex flex-col">
+                {group.entries.map((entry, i) => (
+                  <TimelineEntry
+                    key={entry.id}
+                    entry={entry}
+                    last={i === group.entries.length - 1}
+                    onDelete={() => setPendingDelete(entry)}
+                  />
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDelete
+                ? `The ${pendingDelete.kind.toLowerCase() === "whatsapp" ? "WhatsApp" : pendingDelete.kind.toLowerCase()} entry from ${dayGroupLabel(pendingDelete.at).toLowerCase() === "today" ? "today" : dayGroupLabel(pendingDelete.at).toLowerCase() === "yesterday" ? "yesterday" : dayGroupLabel(pendingDelete.at)} at ${timeLabel(pendingDelete.at)} is removed from the timeline.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive-solid" disabled={deleting} onClick={confirmDelete}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+/** One event: kind icon in a 24px circle, connector line, kind, time, note and a more menu. */
+function TimelineEntry({ entry, last, onDelete }: { entry: Interaction; last: boolean; onDelete: () => void }) {
+  const Icon = KIND_ICONS[entry.kind] ?? StickyNote;
+  return (
+    <li className="group/entry flex gap-3">
+      <div className="flex w-6 shrink-0 flex-col items-center">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-text-secondary">
+          <Icon className="size-3.5" strokeWidth={1.6} aria-hidden />
+        </span>
+        {!last && <span className="my-1 w-px flex-1 bg-border" aria-hidden />}
+      </div>
+      <div className={last ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-3"}>
+        <div className="flex h-6 items-center gap-2">
+          <span className="font-medium">{entry.kind}</span>
+          <span className="ml-auto text-sm text-text-tertiary tabular-nums">{timeLabel(entry.at)}</span>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Entry actions"
+                className="size-5 opacity-0 group-hover/entry:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+              >
+                <Ellipsis className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <Trash />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        {entry.note && (
+          <p className="break-words whitespace-pre-wrap text-text-secondary">{entry.note}</p>
+        )}
+      </div>
+    </li>
   );
 }

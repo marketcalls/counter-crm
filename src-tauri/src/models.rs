@@ -1,9 +1,6 @@
 //! Serde shapes shared with the frontend. Every struct serialises with camelCase
 //! keys so it matches the TypeScript types in `src/lib/api.ts` exactly.
 
-// The as_str and parse helpers are for db.rs; remove once it uses them.
-#![allow(dead_code)]
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};

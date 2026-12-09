@@ -2,14 +2,15 @@
 //!
 //! Argument names are snake_case here; Tauri maps them from the camelCase keys
 //! the frontend sends (`contactId` to `contact_id`, `fieldLabels` to `field_labels`).
-//! Every command returns `Result<T, AppError>`.
+//! Every command returns `Result<T, AppError>` and is a thin wrapper that locks
+//! the connection and calls the matching function in `db.rs`.
 
-// Remove once the bodies are implemented.
-#![allow(unused_variables)]
+use std::path::Path;
 
 use tauri::State;
 
 use crate::AppState;
+use crate::db;
 use crate::error::AppResult;
 use crate::models::{
     Contact, ContactDetail, ContactInput, ContactRow, Interaction, InteractionKind, SearchResult,
@@ -19,12 +20,12 @@ use crate::models::{
 /// `null` until first-run setup has been saved.
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> AppResult<Option<Settings>> {
-    todo!()
+    db::get_settings(&state.conn())
 }
 
 #[tauri::command]
 pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> AppResult<Settings> {
-    todo!()
+    db::save_settings(&state.conn(), &settings)
 }
 
 /// `query` matches name, phone digits, tags and preset field values (case-insensitive).
@@ -36,29 +37,29 @@ pub fn list_contacts(
     query: Option<String>,
     tag: Option<String>,
 ) -> AppResult<Vec<ContactRow>> {
-    todo!()
+    db::list_contacts(&state.conn(), query.as_deref(), tag.as_deref())
 }
 
 #[tauri::command]
 pub fn get_contact(state: State<'_, AppState>, id: i64) -> AppResult<ContactDetail> {
-    todo!()
+    db::get_contact(&state.conn(), id)
 }
 
 /// Normalises the phone and fails with `DUPLICATE_PHONE` when it already exists.
 #[tauri::command]
 pub fn create_contact(state: State<'_, AppState>, input: ContactInput) -> AppResult<Contact> {
-    todo!()
+    db::create_contact(&state.conn(), &input)
 }
 
 #[tauri::command]
 pub fn update_contact(state: State<'_, AppState>, id: i64, input: ContactInput) -> AppResult<Contact> {
-    todo!()
+    db::update_contact(&state.conn(), id, &input)
 }
 
 /// Cascades to the contact's interactions and tasks.
 #[tauri::command]
 pub fn delete_contact(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    todo!()
+    db::delete_contact(&state.conn(), id)
 }
 
 /// Stamps `at` with `chrono::Local::now()`.
@@ -69,12 +70,12 @@ pub fn add_interaction(
     kind: InteractionKind,
     note: String,
 ) -> AppResult<Interaction> {
-    todo!()
+    db::add_interaction(&state.conn(), contact_id, kind, &note)
 }
 
 #[tauri::command]
 pub fn delete_interaction(state: State<'_, AppState>, id: i64) -> AppResult<()> {
-    todo!()
+    db::delete_interaction(&state.conn(), id)
 }
 
 /// `due_date` is a local calendar date `YYYY-MM-DD`.
@@ -85,30 +86,30 @@ pub fn add_task(
     title: String,
     due_date: String,
 ) -> AppResult<Task> {
-    todo!()
+    db::add_task(&state.conn(), contact_id, &title, &due_date)
 }
 
 /// `done = true` sets `done_at` to now; `false` clears it.
 #[tauri::command]
 pub fn set_task_done(state: State<'_, AppState>, id: i64, done: bool) -> AppResult<Task> {
-    todo!()
+    db::set_task_done(&state.conn(), id, done)
 }
 
 /// Open tasks by due date ascending; done tasks by `done_at` descending.
 #[tauri::command]
 pub fn list_tasks(state: State<'_, AppState>, status: TaskStatus) -> AppResult<Vec<Task>> {
-    todo!()
+    db::list_tasks(&state.conn(), status)
 }
 
 /// Calls `db::today_for(conn, chrono::Local::now().date_naive())`.
 #[tauri::command]
 pub fn get_today(state: State<'_, AppState>) -> AppResult<Today> {
-    todo!()
+    db::today_for(&state.conn(), chrono::Local::now().date_naive())
 }
 
 #[tauri::command]
 pub fn search(state: State<'_, AppState>, query: String) -> AppResult<SearchResult> {
-    todo!()
+    db::search(&state.conn(), &query)
 }
 
 /// `field_labels` is `[key, label][]` for the current preset. Returns rows written.
@@ -118,11 +119,11 @@ pub fn export_contacts_csv(
     path: String,
     field_labels: Vec<(String, String)>,
 ) -> AppResult<usize> {
-    todo!()
+    db::export_contacts_csv(&state.conn(), Path::new(&path), &field_labels)
 }
 
 /// Absolute path of `counter.db`, shown in Settings with a "Show in folder" button.
 #[tauri::command]
 pub fn get_db_path(state: State<'_, AppState>) -> AppResult<String> {
-    todo!()
+    Ok(state.db_path.to_string_lossy().into_owned())
 }

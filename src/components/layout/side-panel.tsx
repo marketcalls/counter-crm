@@ -1,23 +1,98 @@
+import { useEffect, useRef, useState } from "react";
+
 import { ContactPanel } from "@/components/contacts/contact-panel";
 import { SearchPanel } from "@/components/search/search-panel";
-import { useApp } from "@/lib/app-state";
+import { useApp, type Panel } from "@/lib/app-state";
+import { cn } from "@/lib/utils";
+
+/** design.md 4.6: normal motion, used for the panel slide. */
+export const PANEL_MS = 300;
+
+/** True while a dialog, alert dialog or menu is open; those own Esc first. */
+export function overlayOpen(): boolean {
+  return (
+    document.querySelector(
+      '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]',
+    ) !== null
+  );
+}
+
+export function isEditable(target: EventTarget | null): target is HTMLElement {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
+}
 
 /**
- * Right-hand panel slot, 400px (design.md 5.5 and 5.10). Shows the contact
- * panel or the search panel depending on useApp().panel; renders nothing when
- * the panel is closed. Esc closes it.
- * Owner: shell. Placeholder from Foundation.
+ * Right-hand panel slot (design.md 5.5 and 5.10): 400px, background primary,
+ * left border, strong shadow. The slot grows from 0 to 400px over 300ms, so
+ * the page beside it shrinks instead of being covered (design.md 3.1 and
+ * section 8) and the panel slides in from the right edge. While closing, the
+ * last panel stays rendered until the slide has finished.
+ *
+ * Esc closes the panel unless a dialog or menu handled it first. Esc in a text
+ * field inside a contact panel only leaves the field (inline edits and the
+ * composer use Esc to cancel); in the search panel it closes the panel.
  */
 export function SidePanel() {
-  const { panel } = useApp();
-  if (!panel) return null;
+  const { panel, closePanel } = useApp();
+  const [shown, setShown] = useState<Panel>(panel);
+  const asideRef = useRef<HTMLElement>(null);
+
+  // Keep the last panel while the slot animates closed (state derived during render).
+  if (panel !== null && panel !== shown) setShown(panel);
+
+  useEffect(() => {
+    if (panel !== null) return;
+    const timer = window.setTimeout(() => setShown(null), PANEL_MS);
+    return () => window.clearTimeout(timer);
+  }, [panel]);
+
+  useEffect(() => {
+    if (panel === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      if (overlayOpen()) return;
+      const target = e.target;
+      if (isEditable(target)) {
+        const inSearch = panel.kind === "search" && asideRef.current?.contains(target);
+        if (!inSearch) {
+          target.blur();
+          return;
+        }
+      }
+      closePanel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel, closePanel]);
+
+  const open = panel !== null;
+  const content = panel ?? shown;
+
   return (
-    <aside className="flex w-[400px] shrink-0 flex-col border-l border-border bg-background shadow-(--shadow-strong)">
-      {panel.kind === "contact" ? (
-        <ContactPanel key={panel.contactId} contactId={panel.contactId} tab={panel.tab} />
-      ) : (
-        <SearchPanel />
+    <div
+      data-slot="side-panel-slot"
+      data-state={open ? "open" : "closed"}
+      className={cn(
+        "relative h-full shrink-0 transition-[width] duration-300 ease-out motion-reduce:transition-none",
+        open ? "w-[400px]" : "w-0",
       )}
-    </aside>
+    >
+      {content && (
+        <aside
+          ref={asideRef}
+          data-slot="side-panel"
+          aria-label={content.kind === "search" ? "Search" : "Record"}
+          inert={!open}
+          className="absolute inset-y-0 left-0 flex w-[400px] flex-col overflow-hidden border-l border-border bg-background shadow-(--shadow-strong)"
+        >
+          {content.kind === "contact" ? (
+            <ContactPanel key={content.contactId} contactId={content.contactId} tab={content.tab} />
+          ) : (
+            <SearchPanel />
+          )}
+        </aside>
+      )}
+    </div>
   );
 }

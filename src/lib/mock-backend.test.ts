@@ -1,0 +1,531 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  addInteraction,
+  addTask,
+  createContact,
+  deleteContact,
+  deleteInteraction,
+  exportContactsCsv,
+  getContact,
+  getDbPath,
+  getSettings,
+  getToday,
+  listContacts,
+  listTasks,
+  saveSettings,
+  search,
+  setTaskDone,
+  updateContact,
+  type AppError,
+  type ContactInput,
+} from "./api";
+import { MOCK_STORAGE_KEY, mockInvoke, normalizePhone, reloadMock, resetMock, type MockDb } from "./mock-backend";
+import { PRESETS } from "./presets";
+import { addDaysYmd, buildSeed, localYmd } from "./seed";
+
+// All tests run on a fixed local clock: Wednesday 9 December 2026, 10:30.
+const TODAY = "2026-12-09";
+
+function setNow(y: number, m: number, d: number, hour = 10, minute = 30, second = 0): Date {
+  const date = new Date(y, m - 1, d, hour, minute, second);
+  vi.setSystemTime(date);
+  return date;
+}
+
+/** Local noon `days` days before 9 Dec 2026. */
+function daysBeforeToday(days: number): void {
+  setNow(2026, 12, 9 - days, 12, 0);
+}
+
+function input(name: string, phone = "", extra: Partial<ContactInput> = {}): ContactInput {
+  return { name, phone, tags: [], pinnedNote: "", fields: {}, ...extra };
+}
+
+async function rejection(promise: Promise<unknown>): Promise<AppError> {
+  try {
+    await promise;
+  } catch (e) {
+    return e as AppError;
+  }
+  throw new Error("expected the call to reject");
+}
+
+function stored(): MockDb {
+  return JSON.parse(localStorage.getItem(MOCK_STORAGE_KEY) ?? "null") as MockDb;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  setNow(2026, 12, 9);
+  resetMock();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("phone normalisation and duplicate phones", () => {
+  it("normalises like phone.rs", () => {
+    expect(normalizePhone("98450 11223")).toBe("919845011223");
+    expect(normalizePhone("+91-98450-11223")).toBe("919845011223");
+    expect(normalizePhone("098450 11223")).toBe("919845011223");
+    expect(normalizePhone("+1 415 555 0100")).toBe("14155550100");
+    expect(normalizePhone("")).toBe("");
+  });
+
+  it("stores the normalised number", async () => {
+    const meera = await createContact(input("Meera Iyer", "98450 11223"));
+    expect(meera.phone).toBe("919845011223");
+  });
+
+  it("refuses the same number written another way, naming the existing contact", async () => {
+    const meera = await createContact(input("Meera Iyer", "98450 11223"));
+
+    const err = await rejection(createContact(input("Someone Else", "+91 98450-11223")));
+    expect(err).toEqual({
+      code: "DUPLICATE_PHONE",
+      message: "This number belongs to Meera Iyer",
+      existingId: meera.id,
+      existingName: "Meera Iyer",
+    });
+
+    const again = await rejection(createContact(input("Third Person", "098450 11223")));
+    expect(again.code).toBe("DUPLICATE_PHONE");
+    expect(await listContacts()).toHaveLength(1);
+  });
+
+  it("lets a contact keep its own number on update but not take another's", async () => {
+    const meera = await createContact(input("Meera Iyer", "98450 11223"));
+    const priya = await createContact(input("Priya Sharma", "98201 44567"));
+
+    const renamed = await updateContact(meera.id, input("Meera R Iyer", "+91 98450 11223"));
+    expect(renamed.name).toBe("Meera R Iyer");
+    expect(renamed.phone).toBe("919845011223");
+
+    const err = await rejection(updateContact(priya.id, input("Priya Sharma", "9845011223")));
+    expect(err.code).toBe("DUPLICATE_PHONE");
+    expect(err.existingId).toBe(meera.id);
+    expect(err.existingName).toBe("Meera R Iyer");
+  });
+
+  it("never treats empty numbers as duplicates and keeps international numbers", async () => {
+    await createContact(input("Walk-in one"));
+    await createContact(input("Walk-in two", "  "));
+    const uk = await createContact(input("Harpreet Kaur", "+44 7700 900123"));
+    expect(uk.phone).toBe("447700900123");
+    expect(await listContacts()).toHaveLength(3);
+  });
+});
+
+describe("validation and cleaning", () => {
+  it("requires a name and cleans tags, note and fields", async () => {
+    expect(await rejection(createContact(input("   ")))).toEqual({ code: "VALIDATION", message: "Name is required" });
+
+    const c = await createContact(
+      input("  Meera Iyer  ", "", {
+        tags: [" VIP ", "", "vip", "Bridal, Regular"],
+        pinnedNote: "  Allergic to wool  ",
+        fields: { size: " M ", style: "", birthday: "1986-03-14" },
+      }),
+    );
+    expect(c.name).toBe("Meera Iyer");
+    expect(c.tags).toEqual(["VIP", "Bridal", "Regular"]);
+    expect(c.pinnedNote).toBe("Allergic to wool");
+    expect(c.fields).toEqual({ birthday: "1986-03-14", size: "M" });
+    expect(c.createdAt).toBe(c.updatedAt);
+  });
+
+  it("validates tasks and reports missing records as NOT_FOUND", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    expect(await rejection(addTask(c.id, "  ", TODAY))).toEqual({ code: "VALIDATION", message: "Title is required" });
+    expect((await rejection(addTask(c.id, "Call", "2026-02-30"))).message).toBe("Due date is invalid");
+    expect((await rejection(addTask(c.id, "Call", "9 Dec"))).code).toBe("VALIDATION");
+    expect((await rejection(addTask(999, "Call", TODAY))).code).toBe("NOT_FOUND");
+    expect((await rejection(addInteraction(999, "Visit", ""))).code).toBe("NOT_FOUND");
+    expect((await rejection(getContact(999))).message).toBe("Contact not found");
+    expect((await rejection(updateContact(999, input("X")))).code).toBe("NOT_FOUND");
+    expect((await rejection(deleteContact(999))).code).toBe("NOT_FOUND");
+    expect((await rejection(deleteInteraction(999))).code).toBe("NOT_FOUND");
+    expect((await rejection(setTaskDone(999, true))).code).toBe("NOT_FOUND");
+  });
+
+  it("saves settings with a trimmed name of at most 60 characters", async () => {
+    expect(await getSettings()).toBeNull();
+    const saved = await saveSettings({ businessName: "  Rang Boutique ", preset: "clinic", theme: "dark" });
+    expect(saved).toEqual({ businessName: "Rang Boutique", preset: "clinic", theme: "dark" });
+    expect(await getSettings()).toEqual(saved);
+
+    const empty = await rejection(saveSettings({ businessName: " ", preset: "other", theme: "system" }));
+    expect(empty.code).toBe("VALIDATION");
+    const long = await rejection(saveSettings({ businessName: "x".repeat(61), preset: "other", theme: "system" }));
+    expect(long.code).toBe("VALIDATION");
+    await expect(saveSettings({ businessName: "x".repeat(60), preset: "other", theme: "system" })).resolves.toBeTruthy();
+  });
+
+  it("rejects bad arguments and unknown commands with UNKNOWN, as Tauri does", async () => {
+    await expect(mockInvoke("get_contact", {})).rejects.toMatchObject({ code: "UNKNOWN" });
+    await expect(mockInvoke("add_interaction", { contactId: 1, kind: "Email", note: "" })).rejects.toMatchObject({
+      code: "UNKNOWN",
+    });
+    await expect(mockInvoke("list_tasks", { status: "all" })).rejects.toMatchObject({ code: "UNKNOWN" });
+    await expect(mockInvoke("drop_everything")).rejects.toMatchObject({ code: "UNKNOWN" });
+  });
+
+  it("returns copies, so callers cannot change stored data", async () => {
+    const c = await createContact(input("Meera Iyer", "", { tags: ["VIP"] }));
+    c.tags.push("Changed");
+    const [row] = await listContacts();
+    expect(row.tags).toEqual(["VIP"]);
+  });
+});
+
+describe("ordering", () => {
+  it("sorts contacts by last activity or created time in one merged order, newest first", async () => {
+    setNow(2026, 12, 1, 9, 0);
+    const old = await createContact(input("Old Customer"));
+    setNow(2026, 12, 1, 9, 30);
+    await addInteraction(old.id, "Visit", "Bought a saree");
+    setNow(2026, 12, 2);
+    const a = await createContact(input("Anjali"));
+    setNow(2026, 12, 3);
+    const b = await createContact(input("Bhavna"));
+    setNow(2026, 12, 4);
+    const c = await createContact(input("Chitra"));
+
+    expect((await listContacts()).map((r) => r.id)).toEqual([c.id, b.id, a.id, old.id]);
+
+    setNow(2026, 12, 5);
+    await addInteraction(a.id, "Call", "");
+    const rows = await listContacts();
+    expect(rows.map((r) => r.id)).toEqual([a.id, c.id, b.id, old.id]);
+    expect(rows[0].lastActivityAt?.slice(0, 10)).toBe("2026-12-05");
+    expect(rows[1].lastActivityAt).toBeNull();
+  });
+
+  it("breaks ties by id, newest first", async () => {
+    const x = await createContact(input("Same Second One"));
+    const y = await createContact(input("Same Second Two"));
+    expect((await listContacts()).map((r) => r.id)).toEqual([y.id, x.id]);
+  });
+
+  it("filters by name, phone digits, tag and field value, case-insensitively", async () => {
+    const meera = await createContact(
+      input("Meera Iyer", "98450 11223", { tags: ["VIP"], fields: { style: "Kanjeevaram silk" } }),
+    );
+    const priya = await createContact(input("Priya Sharma", "98201 44567", { tags: ["Bridal", "vip"] }));
+    await createContact(input("Ritu Malhotra", "98710 34343"));
+
+    expect((await listContacts({ query: "meer" })).map((r) => r.id)).toEqual([meera.id]);
+    expect((await listContacts({ query: "11223" })).map((r) => r.id)).toEqual([meera.id]);
+    expect((await listContacts({ query: "98450 11" })).map((r) => r.id)).toEqual([meera.id]);
+    expect((await listContacts({ query: "KANJEEVARAM" })).map((r) => r.id)).toEqual([meera.id]);
+    expect((await listContacts({ query: "brid" })).map((r) => r.id)).toEqual([priya.id]);
+    expect((await listContacts({ tag: "VIP" })).map((r) => r.id)).toEqual([priya.id, meera.id]);
+    expect((await listContacts({ tag: "VI" })).map((r) => r.id)).toEqual([]);
+    expect(await listContacts({ query: "", tag: "" })).toHaveLength(3);
+  });
+
+  it("lists interactions newest first and tasks open by due date, then done by done time", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    setNow(2026, 12, 9, 11, 0);
+    const first = await addInteraction(c.id, "Visit", "  first  ");
+    const second = await addInteraction(c.id, "Call", "same second");
+    setNow(2026, 12, 9, 12, 0);
+    const third = await addInteraction(c.id, "Note", "latest");
+    expect(first.note).toBe("first");
+
+    const t1 = await addTask(c.id, "Due in three days", addDaysYmd(TODAY, 3));
+    const t2 = await addTask(c.id, "Due tomorrow A", addDaysYmd(TODAY, 1));
+    const t3 = await addTask(c.id, "Due tomorrow B", addDaysYmd(TODAY, 1));
+    const t4 = await addTask(c.id, "Done first", addDaysYmd(TODAY, 2));
+    const t5 = await addTask(c.id, "Done second", addDaysYmd(TODAY, 5));
+    setNow(2026, 12, 9, 13, 0);
+    await setTaskDone(t4.id, true);
+    setNow(2026, 12, 9, 14, 0);
+    await setTaskDone(t5.id, true);
+
+    const detail = await getContact(c.id);
+    expect(detail.interactions.map((i) => i.id)).toEqual([third.id, second.id, first.id]);
+    expect(detail.tasks.map((t) => t.id)).toEqual([t2.id, t3.id, t1.id, t5.id, t4.id]);
+    expect(detail.contact.openFollowUps).toBe(3);
+    expect(detail.contact.nextFollowUp).toBe(addDaysYmd(TODAY, 1));
+    expect(detail.contact.lastActivityAt).toBe(third.at);
+
+    expect((await listTasks("open")).map((t) => t.id)).toEqual([t2.id, t3.id, t1.id]);
+    expect((await listTasks("done")).map((t) => t.id)).toEqual([t5.id, t4.id]);
+
+    const reopened = await setTaskDone(t5.id, false);
+    expect(reopened.doneAt).toBeNull();
+    expect((await listTasks("open")).map((t) => t.id)).toEqual([t2.id, t3.id, t1.id, t5.id]);
+  });
+
+  it("searches contacts and follow-up titles, 8 each, open follow-ups first", async () => {
+    const ids: number[] = [];
+    for (let i = 1; i <= 10; i++) {
+      setNow(2026, 12, 9, 9, i);
+      ids.push((await createContact(input(`Rani ${i}`))).id);
+    }
+    const done = await addTask(ids[0], "Call Rani about the saree", TODAY);
+    await setTaskDone(done.id, true);
+    const open = await addTask(ids[1], "Call about the blouse", addDaysYmd(TODAY, 2));
+
+    const result = await search("  rani ");
+    expect(result.contacts).toHaveLength(8);
+    expect(result.contacts[0].id).toBe(ids[9]);
+    expect(result.tasks.map((t) => t.id)).toEqual([done.id]);
+
+    const calls = await search("call");
+    expect(calls.tasks.map((t) => t.id)).toEqual([open.id, done.id]);
+    expect(calls.tasks[0].contactName).toBe("Rani 2");
+
+    expect(await search("   ")).toEqual({ contacts: [], tasks: [] });
+  });
+});
+
+describe("today buckets", () => {
+  it("puts open follow-ups into overdue, today and next 7 days, and skips done ones", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    const due = async (days: number) => (await addTask(c.id, `Due ${days}`, addDaysYmd(TODAY, days))).id;
+    const minus3 = await due(-3);
+    const minus1 = await due(-1);
+    const today1 = await due(0);
+    const today2 = await due(0);
+    const plus1 = await due(1);
+    const plus7 = await due(7);
+    await due(8);
+    const doneLate = await due(-2);
+    await setTaskDone(doneLate, true);
+
+    const today = await getToday();
+    expect(today.date).toBe(TODAY);
+    expect(today.overdue.map((t) => t.id)).toEqual([minus3, minus1]);
+    expect(today.dueToday.map((t) => t.id)).toEqual([today1, today2]);
+    expect(today.next7.map((t) => t.id)).toEqual([plus1, plus7]);
+    expect(today.overdue[0].contactName).toBe("Meera Iyer");
+    expect(today.counts).toEqual({ open: 7, overdue: 2, loggedToday: 0, contacts: 1 });
+  });
+
+  it("uses the local date just after midnight and just before midnight", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    await addTask(c.id, "Due today", TODAY);
+    await addTask(c.id, "Due yesterday", addDaysYmd(TODAY, -1));
+
+    setNow(2026, 12, 9, 0, 30);
+    let today = await getToday();
+    expect(today.date).toBe(TODAY);
+    expect(today.dueToday.map((t) => t.title)).toEqual(["Due today"]);
+    expect(today.overdue.map((t) => t.title)).toEqual(["Due yesterday"]);
+
+    setNow(2026, 12, 9, 23, 30);
+    today = await getToday();
+    expect(today.date).toBe(TODAY);
+    expect(today.dueToday.map((t) => t.title)).toEqual(["Due today"]);
+  });
+
+  it("counts entries logged on the local date today", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    setNow(2026, 12, 8, 23, 59);
+    await addInteraction(c.id, "Visit", "late yesterday");
+    setNow(2026, 12, 9, 0, 1);
+    await addInteraction(c.id, "Call", "");
+    setNow(2026, 12, 9, 10, 30);
+    await addInteraction(c.id, "WhatsApp", "");
+    expect((await getToday()).counts.loggedToday).toBe(2);
+  });
+
+  it("lists contacts not seen for 60 or more days, but not those never seen", async () => {
+    setNow(2026, 1, 1);
+    const c61 = await createContact(input("Sixty one"));
+    const c60 = await createContact(input("Sixty"));
+    const c59 = await createContact(input("Fifty nine"));
+    const back = await createContact(input("Came back"));
+    await createContact(input("Never logged"));
+
+    daysBeforeToday(61);
+    await addInteraction(c61.id, "Visit", "");
+    daysBeforeToday(60);
+    await addInteraction(c60.id, "Visit", "");
+    daysBeforeToday(59);
+    await addInteraction(c59.id, "Visit", "");
+    daysBeforeToday(90);
+    await addInteraction(back.id, "Visit", "");
+    daysBeforeToday(10);
+    await addInteraction(back.id, "Visit", "");
+
+    setNow(2026, 12, 9);
+    expect((await getToday()).notSeen.map((r) => r.id)).toEqual([c61.id, c60.id]);
+  });
+
+  it("keeps at most 5 not-seen contacts, oldest activity first, and the 5 newest as recent", async () => {
+    const ages = [61, 100, 70, 80, 65, 75, 90];
+    const ids: number[] = [];
+    for (let i = 0; i < ages.length; i++) {
+      setNow(2026, 1, 1, 9, i);
+      ids.push((await createContact(input(`Customer ${i}`))).id);
+    }
+    for (let i = 0; i < ages.length; i++) {
+      daysBeforeToday(ages[i]);
+      await addInteraction(ids[i], "Visit", "");
+    }
+    setNow(2026, 12, 9);
+    const today = await getToday();
+    // Ages 100, 90, 80, 75, 70 are the five oldest.
+    expect(today.notSeen.map((r) => r.id)).toEqual([ids[1], ids[6], ids[3], ids[5], ids[2]]);
+    expect(today.recent.map((r) => r.id)).toEqual([ids[6], ids[5], ids[4], ids[3], ids[2]]);
+  });
+});
+
+describe("cascade delete", () => {
+  it("removes the contact's timeline and follow-ups and nothing else", async () => {
+    const a = await createContact(input("Meera Iyer", "98450 11223"));
+    const b = await createContact(input("Priya Sharma"));
+    const aVisit = await addInteraction(a.id, "Visit", "");
+    await addInteraction(a.id, "Call", "");
+    const bVisit = await addInteraction(b.id, "Visit", "");
+    const aTask = await addTask(a.id, "Call back", TODAY);
+    await addTask(a.id, "Overdue", addDaysYmd(TODAY, -1));
+    const bTask = await addTask(b.id, "Fitting", addDaysYmd(TODAY, 2));
+
+    await expect(deleteContact(a.id)).resolves.toBeNull();
+
+    expect((await rejection(getContact(a.id))).code).toBe("NOT_FOUND");
+    expect((await rejection(deleteInteraction(aVisit.id))).code).toBe("NOT_FOUND");
+    expect((await rejection(setTaskDone(aTask.id, true))).code).toBe("NOT_FOUND");
+    expect((await rejection(deleteContact(a.id))).code).toBe("NOT_FOUND");
+
+    const detail = await getContact(b.id);
+    expect(detail.interactions.map((i) => i.id)).toEqual([bVisit.id]);
+    expect(detail.tasks.map((t) => t.id)).toEqual([bTask.id]);
+    expect((await listTasks("open")).map((t) => t.id)).toEqual([bTask.id]);
+
+    const today = await getToday();
+    expect(today.counts).toEqual({ open: 1, overdue: 0, loggedToday: 1, contacts: 1 });
+
+    const saved = stored();
+    expect(saved.interactions.every((i) => i.contactId !== a.id)).toBe(true);
+    expect(saved.tasks.every((t) => t.contactId !== a.id)).toBe(true);
+
+    // The freed number can be used again.
+    await expect(createContact(input("New Meera", "9845011223"))).resolves.toMatchObject({ phone: "919845011223" });
+  });
+
+  it("deletes a single timeline entry and updates last activity", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    setNow(2026, 12, 8);
+    const older = await addInteraction(c.id, "Visit", "");
+    setNow(2026, 12, 9);
+    const newer = await addInteraction(c.id, "Call", "");
+    await expect(deleteInteraction(newer.id)).resolves.toBeNull();
+    const [row] = await listContacts();
+    expect(row.lastActivityAt).toBe(older.at);
+  });
+});
+
+describe("timestamps", () => {
+  it("stamps local RFC 3339 times with the local offset", async () => {
+    const at = setNow(2026, 12, 9, 16, 5, 7);
+    const offset = -at.getTimezoneOffset();
+    const sign = offset >= 0 ? "+" : "-";
+    const hh = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
+    const mm = String(Math.abs(offset) % 60).padStart(2, "0");
+    const expected = `2026-12-09T16:05:07${sign}${hh}:${mm}`;
+
+    const c = await createContact(input("Meera Iyer"));
+    expect(c.createdAt).toBe(expected);
+    const i = await addInteraction(c.id, "Visit", "");
+    expect(i.at).toBe(expected);
+    const t = await addTask(c.id, "Call", TODAY);
+    expect(t.createdAt).toBe(expected);
+    expect(t.doneAt).toBeNull();
+    expect((await setTaskDone(t.id, true)).doneAt).toBe(expected);
+
+    setNow(2026, 12, 9, 17, 0);
+    const updated = await updateContact(c.id, input("Meera R Iyer"));
+    expect(updated.createdAt).toBe(expected);
+    expect(updated.updatedAt).not.toBe(expected);
+  });
+});
+
+describe("seed, storage and the ?fresh flag", () => {
+  it("builds the demo boutique relative to today", async () => {
+    resetMock(true);
+    expect(await getSettings()).toEqual({ businessName: "Rang Boutique", preset: "boutique", theme: "system" });
+
+    const contacts = await listContacts();
+    expect(contacts).toHaveLength(14);
+    expect(contacts.filter((c) => c.pinnedNote).length).toBe(2);
+    const phones = contacts.map((c) => c.phone).filter(Boolean);
+    expect(new Set(phones).size).toBe(phones.length);
+    expect(phones.every((p) => normalizePhone(p) === p)).toBe(true);
+    const allowed = new Set(PRESETS.boutique.tags);
+    expect(contacts.every((c) => c.tags.every((t) => allowed.has(t)))).toBe(true);
+
+    const today = await getToday();
+    expect(today.overdue).toHaveLength(2);
+    expect(today.dueToday).toHaveLength(3);
+    expect(today.next7).toHaveLength(4);
+    expect(today.counts).toEqual({ open: 9, overdue: 2, loggedToday: 1, contacts: 14 });
+    expect(today.notSeen.map((r) => r.name)).toEqual(["Anjali Deshpande", "Sunita Agarwal", "Lakshmi Narayanan"]);
+    expect(today.recent).toHaveLength(5);
+    expect(today.recent[0].name).toBe("Aisha Khan");
+    expect(await listTasks("done")).toHaveLength(3);
+  });
+
+  it("spreads 25 entries over 90 days, none in the future, with plain ASCII text", () => {
+    const now = setNow(2026, 12, 9, 0, 5);
+    const seed = buildSeed(now);
+    expect(seed.interactions).toHaveLength(25);
+    expect(seed.tasks).toHaveLength(12);
+    const nowMs = now.getTime();
+    const stamps = [
+      ...seed.contacts.map((c) => c.createdAt),
+      ...seed.interactions.map((i) => i.at),
+      ...seed.tasks.flatMap((t) => [t.createdAt, t.doneAt ?? t.createdAt]),
+    ];
+    expect(stamps.every((s) => new Date(s).getTime() <= nowMs)).toBe(true);
+    const days = seed.interactions.map((i) => i.at.slice(0, 10));
+    expect(days.every((d) => d >= addDaysYmd(localYmd(now), -90))).toBe(true);
+    expect(days.filter((d) => d <= addDaysYmd(localYmd(now), -60)).length).toBeGreaterThanOrEqual(3);
+    expect(days.filter((d) => d === localYmd(now))).toHaveLength(1);
+    expect(JSON.stringify(seed)).toMatch(/^[\x20-\x7e]*$/);
+  });
+
+  it("keeps data across a reload through localStorage", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    expect(stored().contacts.map((x) => x.id)).toEqual([c.id]);
+    reloadMock();
+    expect((await listContacts()).map((x) => x.name)).toEqual(["Meera Iyer"]);
+  });
+
+  it("loads the seed when storage is empty", async () => {
+    localStorage.clear();
+    reloadMock();
+    expect((await getSettings())?.businessName).toBe("Rang Boutique");
+    expect(stored().contacts).toHaveLength(14);
+  });
+
+  it("starts empty with ?fresh and drops the flag so a later reload keeps data", async () => {
+    resetMock(true);
+    window.history.replaceState(null, "", "/?fresh");
+    try {
+      reloadMock();
+      expect(await getSettings()).toBeNull();
+      expect(await listContacts()).toEqual([]);
+      expect(window.location.search).toBe("");
+
+      await saveSettings({ businessName: "Sharma Clinic", preset: "clinic", theme: "light" });
+      reloadMock();
+      expect((await getSettings())?.businessName).toBe("Sharma Clinic");
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("exports without writing and reports a browser database path", async () => {
+    await createContact(input("Meera Iyer"));
+    await createContact(input("Priya Sharma"));
+    expect(await exportContactsCsv("counter-contacts-2026-12-09.csv", [["size", "Size"]])).toBe(2);
+    expect(await getDbPath()).toContain(MOCK_STORAGE_KEY);
+  });
+});

@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * Page header, 44px (design.md 3.1): coloured 16px object icon and a 13px
- * semibold title on the left, actions (Create button, icon buttons) on the right.
- * Owner: shell. Placeholder implementation from Foundation.
+ * semibold title on the left; actions (the primary Create button, icon
+ * buttons) on the right. Bottom border border-light. Pages render it
+ * themselves as the first child of their root.
  */
 export function TopBar({
   icon: Icon,
@@ -20,9 +21,12 @@ export function TopBar({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border-light px-3">
+    <header
+      data-slot="top-bar"
+      className="flex h-11 shrink-0 items-center gap-2 border-b border-border-light pr-2 pl-3"
+    >
       <Icon className={cn("size-4 shrink-0", iconClassName)} strokeWidth={2} aria-hidden />
-      <div className="min-w-0 flex-1 truncate text-base font-semibold">{title}</div>
+      <h1 className="min-w-0 flex-1 truncate text-base leading-tight font-semibold">{title}</h1>
       {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
     </header>
   );

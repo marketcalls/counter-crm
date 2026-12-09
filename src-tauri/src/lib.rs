@@ -6,7 +6,7 @@ mod paths;
 mod phone;
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use tauri::Manager;
 
@@ -14,6 +14,15 @@ use tauri::Manager;
 pub struct AppState {
     pub conn: Mutex<rusqlite::Connection>,
     pub db_path: PathBuf,
+}
+
+impl AppState {
+    /// Locks the connection. A panic in an earlier command poisons the mutex
+    /// but leaves the connection usable, so the lock is recovered rather than
+    /// failing every later command.
+    pub fn conn(&self) -> MutexGuard<'_, rusqlite::Connection> {
+        self.conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
