@@ -1,0 +1,183 @@
+{
+  "now": "2026-03-10 11:00",
+  "presets": {
+    "boutique": {
+      "counts": {
+        "open": 9,
+        "overdue": 2,
+        "loggedToday": 1,
+        "contacts": 14
+      },
+      "recent": [
+        "Aisha Khan",
+        "Harpreet Kaur",
+        "Sneha Kulkarni",
+        "Pooja Patel",
+        "Divya Menon"
+      ],
+      "notSeen": [
+        "Anjali Deshpande",
+        "Sunita Agarwal",
+        "Lakshmi Narayanan"
+      ],
+      "overdue": [
+        "Call about the blouse alteration",
+        "Send the wholesale price list"
+      ],
+      "dueToday": [
+        "Call when the saree fall and pico are ready",
+        "Confirm the final lehenga fitting time",
+        "Share bridal lehenga quotes on WhatsApp"
+      ],
+      "next7": [
+        "Tell her when the new jackets arrive",
+        "Confirm delivery date for the wholesale order",
+        "Remind her to pick up the Anarkali suit",
+        "Invite her to the silk saree preview"
+      ]
+    },
+    "clinic": {
+      "counts": {
+        "open": 11,
+        "overdue": 2,
+        "loggedToday": 2,
+        "contacts": 15
+      },
+      "recent": [
+        "Bidisha Baruah",
+        "Mohammed Irfan Shaikh",
+        "Shaji Thomas",
+        "Biswajit Ghosh",
+        "Rakesh Agarwal"
+      ],
+      "notSeen": [
+        "Zoya Ansari",
+        "Venkata Ramana Reddy",
+        "Sangeeta Mahapatra",
+        "Dinshaw Bharucha"
+      ],
+      "overdue": [
+        "Courier the signed claim papers to Joseph",
+        "Call when the lipid report is ready"
+      ],
+      "dueToday": [
+        "Remind Nasreen about the 15 month vaccines",
+        "Send the lab report to Ramesh on WhatsApp",
+        "Remind about the HbA1c test"
+      ],
+      "next7": [
+        "Check OPD cover with his insurer",
+        "Remind about the six week BP check",
+        "Fitness certificate signed by Dr. Kulkarni before he flies back",
+        "Book her review with Dr. Qureshi"
+      ]
+    },
+    "grocery": {
+      "counts": {
+        "open": 11,
+        "overdue": 2,
+        "loggedToday": 2,
+        "contacts": 15
+      },
+      "recent": [
+        "Akum Jamir",
+        "Sasmita Mohanty",
+        "Biju Varghese",
+        "Ritu Saxena",
+        "Harjeet Sandhu"
+      ],
+      "notSeen": [
+        "Mitali Banerjee",
+        "Hemalatha Reddy",
+        "Ashwini Kamath"
+      ],
+      "overdue": [
+        "Collect khata balance Rs 7,420",
+        "Restock Rajdhani besan 2 kg"
+      ],
+      "dueToday": [
+        "Deliver monthly order and collect Rs 3,860 khata",
+        "Collect khata balance Rs 3,680",
+        "Deliver first order after 6 pm"
+      ],
+      "next7": [
+        "Deliver monthly order with Bedekar pickle",
+        "Restock Nirapara matta rice 10 kg",
+        "Call to offer free delivery on the monthly order",
+        "Collect khata balance Rs 6,150"
+      ]
+    },
+    "interior": {
+      "counts": {
+        "open": 11,
+        "overdue": 2,
+        "loggedToday": 2,
+        "contacts": 14
+      },
+      "recent": [
+        "Ayesha Siddiqui",
+        "Kavya Reddy",
+        "Priya Deshpande",
+        "Dr Sasmita Mohanty",
+        "Arjun Shetty"
+      ],
+      "notSeen": [
+        "Thomas Varghese",
+        "Gurpreet Kaur Sandhu",
+        "Farhan Qureshi",
+        "Meghna Bora"
+      ],
+      "overdue": [
+        "Collect second payment of Rs 12 lakh",
+        "Send revised quote without the tall unit"
+      ],
+      "dueToday": [
+        "Place laminate order with the dealer",
+        "Site measurement at Hennur Road, 11 am",
+        "Send rough estimate for the 3 BHK"
+      ],
+      "next7": [
+        "Call for a decision on the clinic quote",
+        "Video call walkthrough from site",
+        "Show quartz and acrylic samples at the studio",
+        "Handover walkthrough with snag list"
+      ]
+    },
+    "other": {
+      "counts": {
+        "open": 11,
+        "overdue": 2,
+        "loggedToday": 2,
+        "contacts": 15
+      },
+      "recent": [
+        "Ananya Banerjee",
+        "Joseph Thomas",
+        "Vikram Reddy",
+        "Tenzin Dolma",
+        "Deepa Kulkarni"
+      ],
+      "notSeen": [
+        "Rohit Deshpande",
+        "Nandini Rao",
+        "Ganesh Shetty",
+        "Harpreet Singh Sandhu"
+      ],
+      "overdue": [
+        "Follow up on payment of Rs 18,400",
+        "Follow up on the brochure quote"
+      ],
+      "dueToday": [
+        "Send proof for 1 kg sweet box",
+        "Confirm letterheads reached Hassan",
+        "Send quote for menu cards, boxes and bags"
+      ],
+      "next7": [
+        "Get approval on export box proof",
+        "Send quote for 1,200 diaries and ID cards",
+        "Send printed sample of hair oil carton",
+        "Collect balance of Rs 42,000"
+      ]
+    }
+  }
+}

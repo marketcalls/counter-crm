@@ -138,16 +138,21 @@ fn local_instant<Tz: TimeZone>(tz: &Tz, local: NaiveDateTime) -> DateTime<Tz> {
         .unwrap_or_else(|| tz.from_utc_datetime(&local))
 }
 
-/// `stamp(daysAgo, "HH:MM")` of contracts.md section 17.4: the local date
-/// `days_ago` days before `now` at local time `time`, never later than `now`,
-/// written like every other stored timestamp.
+/// The instant of `stamp(daysAgo, "HH:MM")` of contracts.md section 17.4: the
+/// local date `days_ago` days before `now` at local time `time`, never later
+/// than `now`.
+fn stamp_at<Tz: TimeZone>(now: &DateTime<Tz>, days_ago: i64, time: &str) -> AppResult<DateTime<Tz>> {
+    let date = shift(now.date_naive(), -days_ago)?;
+    let at = local_instant(&now.timezone(), date.and_time(parse_hhmm(time)?));
+    Ok(if at > *now { now.clone() } else { at })
+}
+
+/// `stamp(daysAgo, "HH:MM")`: `stamp_at` written like every other stored timestamp.
 fn stamp<Tz: TimeZone>(now: &DateTime<Tz>, days_ago: i64, time: &str) -> AppResult<String>
 where
     Tz::Offset: Display,
 {
-    let date = shift(now.date_naive(), -days_ago)?;
-    let at = local_instant(&now.timezone(), date.and_time(parse_hhmm(time)?));
-    Ok(db::rfc3339(if at > *now { now } else { &at }))
+    Ok(db::rfc3339(&stamp_at(now, days_ago, time)?))
 }
 
 // ---- loading, removing, counting --------------------------------------------------
@@ -176,7 +181,7 @@ where
     let today = now.date_naive();
     let mut ids = Vec::with_capacity(set.contacts.len());
     for c in set.contacts {
-        let created_at = stamp(now, c.created_days_ago, c.created_time.as_deref().unwrap_or(DEFAULT_CREATED_TIME))?;
+        let created = stamp_at(now, c.created_days_ago, c.created_time.as_deref().unwrap_or(DEFAULT_CREATED_TIME))?;
         let input = ContactInput {
             name: c.name,
             phone: c.phone,
@@ -184,19 +189,22 @@ where
             pinned_note: c.pinned_note,
             fields: c.fields,
         };
-        let contact = db::insert_contact(&tx, &input, &created_at)?;
+        let contact = db::insert_contact(&tx, &input, &db::rfc3339(&created))?;
 
         for i in &c.interactions {
             db::insert_interaction(&tx, contact.id, i.kind, &i.note, &stamp(now, i.days_ago, &i.time)?)?;
         }
         for t in &c.tasks {
+            // Never before the contact was created: a follow-up set up on the day
+            // a contact was added after 09:00 takes the contact's time.
+            let task_created = stamp_at(now, t.created_days_ago, TASK_CREATED_TIME)?.max(created.clone());
             let done_at = t.done_days_ago.map(|days| stamp(now, days, TASK_DONE_TIME)).transpose()?;
             db::insert_task(
                 &tx,
                 contact.id,
                 db::clean_title(&t.title)?,
                 shift(today, t.due_in_days)?,
-                &stamp(now, t.created_days_ago, TASK_CREATED_TIME)?,
+                &db::rfc3339(&task_created),
                 done_at.as_deref(),
             )?;
         }
@@ -244,7 +252,12 @@ mod tests {
     use rusqlite::params;
 
     use super::*;
-    use crate::models::TaskStatus;
+    use crate::models::{ContactRow, Task, TaskStatus};
+
+    /// The parity fixture (contracts.md 17.8), written by the browser mock in
+    /// src/lib/samples/expected-today.test.ts: the Today screen right after each
+    /// set is loaded at its "now".
+    const EXPECTED_TODAY: &str = include_str!("../../src/lib/samples/expected-today.json");
 
     const PRESETS: [PresetKey; 5] =
         [PresetKey::Boutique, PresetKey::Clinic, PresetKey::Grocery, PresetKey::Interior, PresetKey::Other];
@@ -358,6 +371,43 @@ mod tests {
         }
     }
 
+    /// The Rust loader and `today_for` give exactly the Today screen the mock
+    /// gives: the same counts, and the same names and titles in the same order.
+    #[test]
+    fn every_set_gives_the_today_screen_of_the_mock() {
+        let expected: serde_json::Value = serde_json::from_str(EXPECTED_TODAY).unwrap();
+        let now = local(expected["now"].as_str().expect("expected-today.json: now"));
+        let presets = expected["presets"].as_object().expect("expected-today.json: presets");
+        assert_eq!(presets.len(), PRESETS.len());
+
+        let names = |rows: &[ContactRow]| rows.iter().map(|r| r.contact.name.clone()).collect::<Vec<_>>();
+        let titles = |tasks: &[Task]| tasks.iter().map(|t| t.title.clone()).collect::<Vec<_>>();
+        for preset in PRESETS {
+            let conn = db();
+            load_sample(&conn, preset, now).unwrap();
+            let today = db::today_for(&conn, now.date_naive()).unwrap();
+            let actual = serde_json::json!({
+                "counts": {
+                    "open": today.counts.open,
+                    "overdue": today.counts.overdue,
+                    "loggedToday": today.counts.logged_today,
+                    "contacts": today.counts.contacts,
+                },
+                "recent": names(&today.recent),
+                "notSeen": names(&today.not_seen),
+                "overdue": titles(&today.overdue),
+                "dueToday": titles(&today.due_today),
+                "next7": titles(&today.next7),
+            });
+            assert_eq!(
+                &actual,
+                presets.get(preset.as_str()).expect("expected-today.json: preset"),
+                "{}: the Rust Today screen differs from the mock's (src/lib/samples/expected-today.json)",
+                preset.as_str()
+            );
+        }
+    }
+
     #[test]
     fn a_loaded_contact_is_stored_exactly_like_one_added_in_the_app() {
         for preset in PRESETS {
@@ -402,8 +452,8 @@ mod tests {
             for (i, c) in sample_set(preset).unwrap().contacts.iter().enumerate() {
                 let detail = db::get_contact(&conn, i as i64 + 1).unwrap();
                 assert_eq!(detail.contact.contact.name, c.name);
-                let created = c.created_time.as_deref().unwrap_or("10:00");
-                assert_eq!(wall_of(&detail.contact.contact.created_at), clamp(c.created_days_ago, created));
+                let created = clamp(c.created_days_ago, c.created_time.as_deref().unwrap_or("10:00"));
+                assert_eq!(wall_of(&detail.contact.contact.created_at), created);
 
                 let mut expected: Vec<(String, NaiveDateTime)> =
                     c.interactions.iter().map(|x| (x.note.clone(), clamp(x.days_ago, &x.time))).collect();
@@ -417,7 +467,10 @@ mod tests {
                     let task = detail.tasks.iter().find(|x| x.title == t.title).unwrap();
                     let due = now.date_naive() + Duration::days(t.due_in_days);
                     assert_eq!(task.due_date, due.format("%Y-%m-%d").to_string(), "{}", t.title);
-                    assert_eq!(wall_of(&task.created_at), clamp(t.created_days_ago, "09:00"), "{}", t.title);
+                    // 09:00, or the contact's own time on the day it was added.
+                    let task_created = clamp(t.created_days_ago, "09:00").max(created);
+                    assert_eq!(wall_of(&task.created_at), task_created, "{}", t.title);
+                    assert!(task.created_at.as_str() >= detail.contact.contact.created_at.as_str(), "{}", t.title);
                     assert_eq!(
                         task.done_at.as_deref().map(wall_of),
                         t.done_days_ago.map(|d| clamp(d, "18:00")),

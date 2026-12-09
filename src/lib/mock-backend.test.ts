@@ -36,7 +36,7 @@ import {
 } from "./mock-backend";
 import { PRESET_ORDER, PRESETS } from "./presets";
 import { SAMPLES, type SampleContact, type SampleDataset } from "./samples";
-import { addDaysYmd, localRfc3339, localYmd } from "./seed";
+import { addDaysYmd, localRfc3339, localYmd, sampleStamp } from "./seed";
 
 // All tests run on a fixed local clock: Wednesday 9 December 2026, 10:30.
 const TODAY = "2026-12-09";
@@ -740,6 +740,87 @@ describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
     expect(divya.contact.name).toBe("Divya Menon");
     expect(divya.interactions[0].at).toBe(localAt(DAY, "11:00"));
     expect(divya.contact.lastActivityAt).toBe(localAt(DAY, "11:00"));
+  });
+
+  it("never stamps a follow-up before its contact was added", async () => {
+    // Akum Jamir (grocery) is added today at 09:30 with a follow-up set up the same
+    // day, so the follow-up takes 09:30 instead of the usual 09:00.
+    await loadSampleData("grocery");
+    const akum = await getContact(15);
+    expect(akum.contact.name).toBe("Akum Jamir");
+    expect(akum.contact.createdAt).toBe(localAt(DAY, "09:30"));
+    expect(akum.tasks.map((t) => [t.title, t.createdAt])).toEqual([["Deliver first order after 6 pm", localAt(DAY, "09:30")]]);
+
+    for (const preset of PRESET_ORDER) {
+      resetMock();
+      await loadSampleData(preset);
+      const data = stored();
+      const created = new Map(data.contacts.map((c) => [c.id, c.createdAt]));
+      for (const t of data.tasks) {
+        expect(t.createdAt >= (created.get(t.contactId) ?? ""), `${preset}: ${t.title}`).toBe(true);
+        if (t.doneAt) expect(t.doneAt >= t.createdAt, `${preset}: ${t.title}`).toBe(true);
+      }
+    }
+  });
+
+  describe("daylight saving changes (the same rules and cases as sample.rs)", () => {
+    // European rules for 2026: local 02:00 to 03:00 is skipped on 29 March and
+    // happens twice on 25 October.
+    beforeEach(() => {
+      vi.stubEnv("TZ", "Europe/Berlin");
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("uses the first valid time after a skipped local time", () => {
+      const now = new Date(2026, 2, 30, 12, 0);
+      // The zone really is in use: summer time, two hours ahead of UTC.
+      expect(now.getTimezoneOffset()).toBe(-120);
+      expect(sampleStamp(now, 1, "02:30")).toBe("2026-03-29T03:00:00+02:00");
+      expect(sampleStamp(now, 1, "02:00")).toBe("2026-03-29T03:00:00+02:00");
+      expect(sampleStamp(now, 1, "01:59")).toBe("2026-03-29T01:59:00+01:00");
+      expect(sampleStamp(now, 1, "03:00")).toBe("2026-03-29T03:00:00+02:00");
+      expect(sampleStamp(now, 2, "10:00")).toBe("2026-03-28T10:00:00+01:00");
+      expect(sampleStamp(now, 1, "10:00")).toBe("2026-03-29T10:00:00+02:00");
+    });
+
+    it("uses the earlier of a repeated local time", () => {
+      const now = new Date(2026, 9, 26, 12, 0);
+      expect(sampleStamp(now, 1, "02:30")).toBe("2026-10-25T02:30:00+02:00");
+      expect(sampleStamp(now, 1, "03:00")).toBe("2026-10-25T03:00:00+01:00");
+      expect(sampleStamp(now, 1, "01:59")).toBe("2026-10-25T01:59:00+02:00");
+    });
+
+    it("clamps stamps on the day of a change to now", () => {
+      // 03:10 summer time, just after the skipped hour.
+      const now = new Date("2026-03-29T03:10:00+02:00");
+      expect(sampleStamp(now, 0, "02:30")).toBe("2026-03-29T03:00:00+02:00");
+      expect(sampleStamp(now, 0, "09:00")).toBe("2026-03-29T03:10:00+02:00");
+      // 02:30 the second time (winter); 02:40 the first time (summer) is earlier.
+      const second = new Date("2026-10-25T02:30:00+01:00");
+      expect(localRfc3339(second)).toBe("2026-10-25T02:30:00+01:00");
+      expect(sampleStamp(second, 0, "02:40")).toBe("2026-10-25T02:40:00+02:00");
+      expect(sampleStamp(second, 0, "02:50")).toBe("2026-10-25T02:50:00+02:00");
+      expect(sampleStamp(second, 0, "03:00")).toBe("2026-10-25T02:30:00+01:00");
+    });
+
+    it("loads every set across a clock change", async () => {
+      for (const now of [new Date(2026, 2, 29, 12, 0), new Date(2026, 9, 25, 8, 0)]) {
+        for (const preset of PRESET_ORDER) {
+          vi.setSystemTime(now);
+          resetMock();
+          await loadSampleData(preset);
+          for (const stamp of allStamps(stored())) {
+            expect(new Date(stamp).getTime(), `${preset}: ${stamp}`).toBeLessThanOrEqual(now.getTime());
+          }
+          const today = await getToday();
+          expect(today.date).toBe(localYmd(now));
+          expect([today.overdue.length, today.dueToday.length, today.next7.length], preset).toEqual([2, 3, 4]);
+        }
+      }
+    });
   });
 
   it("uses 10:00 when a contact has no createdTime", () => {

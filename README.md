@@ -18,7 +18,13 @@ run sets the words (Customer, Patient, Household, Client) and the extra fields
 ## Features
 
 * First-run setup: business name and type (Boutique, Clinic, Grocery store,
-  Interior studio or Other).
+  Interior studio or Other), with an option to add sample data.
+* Sample data: one realistic set per business type (12 to 16 contacts with
+  timeline entries and follow-ups), dated from the moment you load it, so every
+  part of the Today screen has something in it. Add it on first run, from
+  Settings, or from the empty contacts list or Today screen. Settings shows how
+  many sample contacts are left and removes them in one step (after an in-app
+  confirm); contacts you added yourself are never touched.
 * Today screen: follow-ups that are overdue, due today and due in the next 7
   days, the figures for the day, recently added contacts and contacts not seen
   in 60 days.
@@ -69,14 +75,18 @@ npm run dev
 
 Then open http://localhost:1420
 
-* The first visit loads a demo boutique with sample customers, timeline entries
-  and follow-ups. What you enter is kept in the browser's localStorage, so a
+* The first visit opens a demo boutique, Rang Boutique: the boutique sample set
+  (14 customers with timeline entries and follow-ups) loaded as sample data.
+  Because it is sample data, Remove sample data on the Settings page (Data
+  section) clears it, as it would in the desktop app, and leaves an empty list
+  to start from. What you enter is kept in the browser's localStorage, so a
   reload keeps it.
 * To see the first-run screen, open http://localhost:1420/?fresh instead. It
   starts with an empty database once, then removes the flag from the address
   bar so a later reload keeps what you entered.
-* To get the demo data back, run `localStorage.removeItem("counter-mock-db")` in
-  the browser console and reload.
+* To get the demo data back, remove it and use Load sample data in Settings (it
+  loads the set of the current business type), or run
+  `localStorage.removeItem("counter-mock-db")` in the browser console and reload.
 * Export to CSV and Show in folder need the desktop app.
 
 ## Test
@@ -93,7 +103,16 @@ whole app and walks the main acceptance flows: first run with Clinic, quick add,
 the duplicate phone check, logging a visit, a follow-up due today on the Today
 screen and ticking it, an overdue follow-up shown in red, table search, the
 Ctrl+K search panel, deleting a contact after the in-app confirm, and changing
-the business type.
+the business type. `src/lib/samples/samples.test.ts` checks every sample set
+against the content rules, and `src/components/settings/sample-data.test.tsx`
+walks adding and removing sample data from each place the UI offers it.
+
+Both backends load the same sample files, and a shared fixture proves they
+agree: `src/lib/samples/expected-today.json` holds the Today screen right after
+each set is loaded at a fixed moment. A vitest test writes it from the mock and
+a Rust test compares the real backend with it. After changing a sample set,
+regenerate it with `npx vitest run src/lib/samples/expected-today.test.ts -u`,
+then run `cargo test`.
 
 Backend (run inside `src-tauri`):
 
@@ -104,7 +123,8 @@ cargo build
 ```
 
 The Rust tests cover the database queries and migrations, the phone rules, the
-Today buckets, search and the CSV export.
+Today buckets, search, the CSV export, and loading and removing sample data
+(including daylight saving changes and the shared Today fixture).
 
 ## Where the data lives
 
@@ -124,7 +144,9 @@ close the app and copy `counter.db`.
 
 * `src`: the React UI. `src/lib/api.ts` holds the typed command wrappers and
   `src/lib/mock-backend.ts` the browser backend.
-* `src-tauri`: the Rust backend (Tauri commands, SQLite, CSV export).
+* `src/lib/samples`: the five sample data sets as JSON, one per business type.
+  The browser mock imports them and the Rust backend embeds the same files.
+* `src-tauri`: the Rust backend (Tauri commands, SQLite, CSV export, sample data).
 * `docs`: requirements, design system and the shared build contracts.
 
 ## Documents

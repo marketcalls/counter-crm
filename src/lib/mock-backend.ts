@@ -690,7 +690,9 @@ export const SAMPLE_NOT_EMPTY_MESSAGE = "Sample data can only be added while the
  * VALIDATION unless the contacts list is empty. Inserts the contacts of `set` in
  * file order, each followed by its timeline entries and follow-ups in file
  * order, dated for `now` by seed.ts datedSample. Name, phone, tags, pinned note
- * and fields are cleaned (and the phone checked) exactly as create_contact does.
+ * and fields are cleaned (and the phone checked) exactly as create_contact does;
+ * notes are trimmed as add_interaction trims them and titles are trimmed and
+ * required as add_task does (sample.rs goes through the same db.rs helpers).
  * Everything is built on copies and written at the end, like one transaction, so
  * a failure leaves `data` untouched. The new contact ids replace
  * sampleContactIds and are returned.
@@ -714,10 +716,12 @@ export function loadSampleSet(data: MockDb, set: SampleDataset, now: Date): numb
     contacts.push({ id, ...clean, createdAt: record.createdAt, updatedAt: record.createdAt });
     ids.push(id);
     for (const i of record.interactions) {
-      interactions.push({ id: interactionId++, contactId: id, kind: i.kind, note: i.note, at: i.at });
+      interactions.push({ id: interactionId++, contactId: id, kind: i.kind, note: i.note.trim(), at: i.at });
     }
     for (const t of record.tasks) {
-      tasks.push({ id: taskId++, contactId: id, ...t });
+      const title = t.title.trim();
+      if (!title) fail("VALIDATION", "Title is required");
+      tasks.push({ id: taskId++, contactId: id, ...t, title });
     }
   }
 

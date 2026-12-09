@@ -34,15 +34,17 @@ counter-crm/
       format.test.ts
       app-state.tsx          AppProvider, useApp, AppContext
       theme.tsx              ThemeProvider, useTheme
-      mock-backend.ts        mockInvoke (browser and test backend)
+      mock-backend.ts        mockInvoke (browser and test backend), the sample loader and the demo seed
       mock-backend.test.ts   (mock agent)
-      seed.ts                (mock agent) demo data for the mock
+      seed.ts                (mock agent) clock helpers and sample dating (stamp rule, datedSample)
       utils.ts               cn
+      samples/               sample data (section 17): <preset>.json, index.ts (SAMPLES and types),
+                             samples.test.ts, expected-today.json and expected-today.test.ts (17.8)
     components/
       ui/                    shadcn (radix-nova) restyled to design.md, plus chips.tsx, empty-state.tsx
       layout/                sidebar.tsx, top-bar.tsx, view-bar.tsx, side-panel.tsx, icon-button.tsx
       today/                 today-page.tsx
-      settings/              first-run.tsx, settings-page.tsx
+      settings/              first-run.tsx, settings-page.tsx, sample-data.tsx
       contacts/              contacts-page.tsx, quick-add-dialog.tsx, contact-panel.tsx, record-page.tsx
       timeline/              timeline.tsx
       followups/             followup-row.tsx, contact-followups.tsx, followups-page.tsx
@@ -58,8 +60,9 @@ counter-crm/
       paths.rs               data folder (COUNTER_DATA_DIR, debug ./data, release app_data_dir)
       models.rs              serde structs, camelCase
       error.rs               AppError
-      commands.rs            the 16 commands, thin wrappers over db.rs
+      commands.rs            the 19 commands, thin wrappers over db.rs and sample.rs
       db.rs                  open, migrations (user_version 2), queries, today_for, CSV export, tests
+      sample.rs              sample data: the embedded sets, load, remove, info, with tests
       phone.rs               normalize_phone, with tests
 ```
 
@@ -76,6 +79,7 @@ Each builder may add new files inside the folders they own (for example
 | contacts | `src/components/contacts/**`, `src/components/timeline/**` |
 | followups | `src/components/followups/**`, `src/components/search/**`, `src/lib/format.ts`, `src/lib/format.test.ts` |
 | mock | `src/lib/mock-backend.ts`, `src/lib/seed.ts`, `src/lib/mock-backend.test.ts` |
+| sample data | `src/lib/samples/<preset>.json` (one data author each); `index.ts`, `samples.test.ts` and the parity fixture (17.8) are shared |
 | shared, read-only | `src/lib/api.ts`, `src/lib/presets.ts`, `src/lib/utils.ts`, `src/index.css`, `src/components/ui/**`, `src/test-setup.ts`, `package.json`, `vite.config.ts`, `tsconfig*.json`, `index.html`, `components.json` |
 
 If you need a change in a file you do not own, do not edit it. Work around it in
@@ -176,7 +180,7 @@ Backend messages are user-facing, sentence case. Both backends use exactly these
 
 | Code | Message |
 |---|---|
-| VALIDATION | `Business name is required`, `Business name must be 60 characters or fewer`, `Name is required`, `Title is required`, `Due date is invalid` |
+| VALIDATION | `Business name is required`, `Business name must be 60 characters or fewer`, `Name is required`, `Title is required`, `Due date is invalid`, `Sample data can only be added while the list is empty` |
 | NOT_FOUND | `Contact not found`, `Timeline entry not found`, `Follow-up not found` (and `Record not found` from a bare rusqlite no-rows error) |
 | DUPLICATE_PHONE | `This number belongs to {existingName}` |
 | IO | `No file was chosen`, `Could not write {path}: {os error}` |
@@ -213,6 +217,12 @@ object passed to `mockInvoke` is exactly the one passed to `invoke` (table below
 | `search(query)` | `search` | `{ query }` | `SearchResult` | DB |
 | `exportContactsCsv(path, fieldLabels)` | `export_contacts_csv` | `{ path, fieldLabels }` | `number` (rows written) | IO |
 | `getDbPath()` | `get_db_path` | none | `string` | none |
+| `loadSampleData(preset)` | `load_sample_data` | `{ preset }` | `SampleInfo` | VALIDATION (list not empty) |
+| `removeSampleData()` | `remove_sample_data` | none | `number` (contacts removed) | DB |
+| `getSampleInfo()` | `get_sample_info` | none | `SampleInfo` | DB |
+
+`SampleInfo = { loaded: boolean; contacts: number }` is exported from api.ts
+with the three wrappers; section 17 describes their behaviour.
 
 Behaviour both backends (Rust and mock) must share:
 - `list_contacts`: `query` (trimmed) matches name, tags and field values (not field keys), case-insensitive substring, and phone digits. For the phone, compare against the digits of the query, but only when the query has digits and no letters (a query of `11223` or `98450 11` matches `919845011223`; `Flat 4B` does not match every phone with a 4). Leading zeros of the query digits are ignored, so `098450 11223` and `0984` match `919845011223`; a query of only zeros keeps them. `tag` keeps contacts having that tag (case-insensitive exact). `null` or `""` means no filter. Sort: one merged ordering by `COALESCE(lastActivityAt, createdAt)` descending, ties by id descending (a contact with no activity is placed by its created time).
@@ -267,10 +277,14 @@ get_today(state) -> AppResult<Today>               // db::today_for(conn, Local:
 search(state, query: String) -> AppResult<SearchResult>
 export_contacts_csv(state, path: String, field_labels: Vec<(String, String)>) -> AppResult<usize>
 get_db_path(state) -> AppResult<String>
+load_sample_data(state, preset: PresetKey) -> AppResult<SampleInfo>   // sample::load_sample(conn, preset, Local::now())
+remove_sample_data(state) -> AppResult<i64>                           // sample::remove_sample(conn)
+get_sample_info(state) -> AppResult<SampleInfo>                       // sample::sample_info(conn)
 ```
 
-All 16 are registered in `lib.rs`. Each is a thin wrapper that locks the
-connection with `state.conn()` and calls the matching function in `db.rs`.
+All 19 are registered in `lib.rs`. Each is a thin wrapper that locks the
+connection with `state.conn()` and calls the matching function in `db.rs` (the
+three sample data commands call `sample.rs`, section 17).
 `get_today` passes `chrono::Local::now().date_naive()`; `get_db_path` returns the
 path as a string. The commands are sync (Tauri runs them on the main thread);
 at 2,000 contacts each takes about 20 ms in a debug build.
@@ -302,6 +316,7 @@ Every struct is `#[serde(rename_all = "camelCase")]` and matches section 5.1.
 serialises as `Visit`, `Call`, `WhatsApp`, `Note`. `fields` is
 `BTreeMap<String, String>`; ids are `i64`; nullable values are `Option<String>`.
 Helpers `as_str()` and `parse()` exist on the enums for SQLite storage.
+`SampleInfo { loaded: bool, contacts: i64 }` serialises as `{ loaded, contacts }`.
 
 ### 6.4 AppError (`error.rs`)
 
@@ -543,10 +558,11 @@ EmptyState({ icon: LucideIcon; title: ReactNode; description?: ReactNode; action
 | layout/top-bar.tsx | `TopBar({ icon: LucideIcon; iconClassName?: string; title: ReactNode; actions?: ReactNode })` | shell | 44px; pages render it themselves |
 | layout/view-bar.tsx | `ViewBar({ left: ReactNode; right?: ReactNode })` | shell | 44px; pages render it themselves |
 | layout/side-panel.tsx | `SidePanel()`; also `PANEL_MS` (300), `overlayOpen()`, `isEditable(target)` | shell | 400px slot whose width animates 0 to 400px (the page shrinks, design.md 3.1); `ContactPanel` for `{kind:'contact'}` (pass `key={contactId}`), `SearchPanel` for `{kind:'search'}`; Esc closes. While closing, the last panel stays mounted and inert for 300ms with a frozen `useApp()` value (same panel and version), so a `refresh()` right after a delete does not re-fetch the deleted contact |
-| today/today-page.tsx | `TodayPage()` | shell | uses `getToday`, `FollowUpRow` with `showContact` |
-| settings/first-run.tsx | `FirstRun()` | shell | shown by App while `settings === null`; Continue calls `saveSettings({ businessName, preset, theme: 'system' })` then `setView('today')` |
-| settings/settings-page.tsx | `SettingsPage()` | shell | name, type, appearance, export (`chooseCsvSavePath`, `exportContactsCsv(path, fieldLabels(preset))`), db path (`getDbPath`, `revealInFolder`) |
-| contacts/contacts-page.tsx | `ContactsPage()` | contacts | TopBar with Create (`openQuickAdd()`), ViewBar, table |
+| today/today-page.tsx | `TodayPage()` | shell | uses `getToday`, `FollowUpRow` with `showContact`; with no contacts at all, a "Your list is empty" card under the greeting offers `AddSampleDataButton` |
+| settings/first-run.tsx | `FirstRun()` | shell | shown by App while `settings === null`; Continue calls `saveSettings({ businessName, preset, theme: 'system' })` then `setView('today')`, then, when "Add sample {many lower} so I can look around first" is ticked (unchecked by default), loads the set of the chosen preset through `useSampleData().load` (a failure only toasts; Today opens all the same) |
+| settings/settings-page.tsx | `SettingsPage()` | shell | name, type, appearance, then Data: the Sample data card (17.6), export (`chooseCsvSavePath`, `exportContactsCsv(path, fieldLabels(preset))`), db path (`getDbPath`, `revealInFolder`) |
+| settings/sample-data.tsx | `useSampleData(): { working; load(key); remove() }`, `AddSampleDataButton({ className? })`, `sampleCount(n, preset)` | shell | the one sample data loader for all four places (17.6): toasts "Added N sample {many lower}" or "Removed N sample {many lower}" (or the error), then `refresh()`, also after a failure; `working` is shared across screens and disables every sample data button while a load or removal runs |
+| contacts/contacts-page.tsx | `ContactsPage()` | contacts | TopBar with Create (`openQuickAdd()`), ViewBar, table; the no-contacts empty state (not a filtered empty result) offers `AddSampleDataButton` next to "New {one}" |
 | contacts/quick-add-dialog.tsx | `QuickAddDialog()` | contacts | mounted once by App; reads `quickAdd`; create or edit (`editId`) |
 | contacts/contact-panel.tsx | `ContactPanel({ contactId: number; tab: 'home' \| 'timeline' \| 'followups' })` | contacts | fetches `getContact` on `[contactId, version]`; tab changes through `openContact(contactId, tab)`; renders `Timeline` and `ContactFollowUps` |
 | contacts/record-page.tsx | `RecordPage({ contactId: number })` | contacts | App shows it in the main area when `expanded` and the panel is a contact; prev and next follow the table order |
@@ -559,7 +575,8 @@ EmptyState({ icon: LucideIcon; title: ReactNode; description?: ReactNode; action
 Cross-owner imports (allowed, read the props above): App imports every page,
 `SidePanel` imports `ContactPanel` and `SearchPanel`, `ContactPanel` and
 `RecordPage` import `Timeline` and `ContactFollowUps`, `TodayPage` imports
-`FollowUpRow`.
+`FollowUpRow`, and `ContactsPage` and `TodayPage` import `AddSampleDataButton`
+from `settings/sample-data.tsx`.
 
 Layout composed in `App.tsx`:
 
@@ -615,8 +632,10 @@ Ctrl+Enter saves and continues (quick add).
 Integration note, test helpers (test-only files are type-checked by `tsc -b` but
 never bundled):
 - `src/lib/mock-backend.ts`: `resetMock(seed = false)` empties the mock (settings
-  null, so the first-run screen shows) or loads the demo boutique from
-  `seed.ts`; `reloadMock()` forgets the in-memory state as a page load would.
+  null, so the first-run screen shows) or loads the demo boutique (`buildSeed`,
+  section 17.7: `SAMPLES.boutique` through the sample loader `loadSampleSet`,
+  both exported from `mock-backend.ts`; `seed.ts` keeps the clock helpers, the
+  stamp rule and `datedSample`); `reloadMock()` forgets the in-memory state as a page load would.
   State is kept in localStorage under `counter-mock-db` (`MOCK_STORAGE_KEY`). In a
   browser, `?fresh` in the URL starts empty once and is then removed from the
   address bar. jsdom storage starts empty, so a component test that calls the API
@@ -628,6 +647,12 @@ never bundled):
   mock and walks the prd.md section 5 flows: first run with Clinic, quick add,
   the duplicate phone, logging a visit, a follow-up due today on Today and
   ticking it, an overdue follow-up in red, and table search.
+- Sample data (section 17): `src/lib/samples/samples.test.ts` (content rules),
+  `src/lib/samples/expected-today.test.ts` (parity fixture, 17.8), the sample
+  suite in `src/lib/mock-backend.test.ts` (loading, removing, daylight saving,
+  freed ids), and `src/components/settings/sample-data.test.tsx` (the whole app
+  on the mock: first run with the box ticked, Settings load and remove, the
+  contacts empty state and Today).
 
 ## 17. Sample data
 
@@ -643,6 +668,9 @@ per preset.
   `SampleInteraction`, `SampleTask` and the `SAMPLES` record). The Rust backend
   embeds the same files with `include_str!("../../src/lib/samples/<preset>.json")`.
 - `src/lib/samples/samples.test.ts` checks every set against the rules in 17.3.
+- `src/lib/samples/expected-today.json` is the parity fixture (17.8), written
+  by `expected-today.test.ts` from the mock and checked by a Rust test in
+  `sample.rs`.
 
 ### 17.2 JSON shape (camelCase, nested per contact)
 
@@ -688,17 +716,29 @@ Given a set and `now` (the local date and time when loading):
   message "Sample data can only be added while the list is empty".
 - `stamp(daysAgo, "HH:MM")` is the local date `today - daysAgo` at that local
   time, written like every other timestamp (RFC 3339, local offset, whole
-  seconds). A stamp later than `now` is replaced by `now`.
-- Contacts are inserted in file order: `createdAt = updatedAt =
-  stamp(createdDaysAgo, createdTime or "10:00")`; the phone, tags, pinned note
-  and fields are cleaned exactly as `create_contact` cleans them.
-- Interactions: `at = stamp(daysAgo, time)`.
-- Tasks: `dueDate = today + dueInDays` (YYYY-MM-DD); `createdAt =
-  stamp(createdDaysAgo, "09:00")`; `doneAt = stamp(doneDaysAgo, "18:00")` for
-  done ones, otherwise null.
-- Everything is written in one transaction. The new contact ids are kept as a
-  JSON array of numbers in the settings table under the key
-  `sample_contact_ids` (the mock keeps the same list in its state).
+  seconds). A stamp later than `now` is replaced by `now`. Around a daylight
+  saving change: a local time that happens twice (clocks go back) is the
+  earlier one; a local time that does not exist (clocks go forward) is the
+  first valid minute after it, so 02:30 in a gap from 02:00 to 03:00 becomes
+  03:00. (Rust: `local_instant` in `sample.rs`; mock: `localInstant` in
+  `seed.ts`, because a plain `new Date` would give 03:30.)
+- Contacts are inserted in file order, each followed by its interactions and
+  then its tasks in file order, so contact, interaction and task ids are the
+  same in both backends. `createdAt = updatedAt = stamp(createdDaysAgo,
+  createdTime or "10:00")`; the name, phone, tags, pinned note and fields are
+  cleaned exactly as `create_contact` cleans them (with its duplicate phone check).
+- Interactions: `at = stamp(daysAgo, time)`; the note is trimmed as
+  `add_interaction` trims it.
+- Tasks: `dueDate = today + dueInDays` (YYYY-MM-DD); `createdAt` is the later
+  of `stamp(createdDaysAgo, "09:00")` and the contact's `createdAt`, so a
+  follow-up set up on the day a contact was added after 09:00 is never older
+  than its contact; `doneAt = stamp(doneDaysAgo, "18:00")` for done ones,
+  otherwise null. The title is trimmed and required as in `add_task`.
+- Everything is written in one transaction (a failure part way writes nothing).
+  The new contact ids are kept as a JSON array of numbers in the settings table
+  under the key `sample_contact_ids` (the mock keeps the same list in its state
+  as `sampleContactIds`). The Rust parser refuses unknown keys in a set, so a
+  misspelt `doneDaysAgo` fails its parse test instead of making an open follow-up.
 
 ### 17.5 Commands
 
@@ -711,9 +751,18 @@ Given a set and `now` (the local date and time when loading):
 `SampleInfo = { loaded: boolean; contacts: number }`, where `contacts` counts
 the sample ids that still exist and `loaded` is `contacts > 0`.
 `remove_sample_data` deletes those contacts (their interactions and tasks go by
-cascade) and clears the key; contacts the owner added are never touched.
+cascade, including entries the owner logged on them) and clears the key;
+contacts the owner added are never touched.
 Wrappers in api.ts: `loadSampleData(preset)`, `removeSampleData()`,
-`getSampleInfo()`.
+`getSampleInfo()`. A missing or unknown `preset` is a Tauri argument error
+(UNKNOWN on the frontend; the mock rejects the same way).
+
+`delete_contact` also drops the deleted id from `sample_contact_ids` in the
+same transaction, and clears the key when the list becomes empty. Ids are
+`INTEGER PRIMARY KEY` without AUTOINCREMENT (the mock: max id + 1), so a freed
+id goes to the next contact the owner adds; without this, that contact would be
+counted, and removed, as sample data. A stored list that cannot be read counts
+as no sample data.
 
 ### 17.6 Where the UI offers it
 
@@ -731,7 +780,11 @@ Wrappers in api.ts: `loadSampleData(preset)`, `removeSampleData()`,
 - The contacts page empty state (no contacts at all, not a filtered empty
   result) and the Today page when there are no contacts offer "Add sample data"
   as a secondary action.
-- Every load or removal calls `refresh()`.
+- Every load or removal calls `refresh()`, also after a failure, and a failure
+  shows its message in a toast.
+- All four places use `settings/sample-data.tsx` (section 13). The Settings
+  card counts the list with `getToday().counts.contacts`, and its confirm stays
+  open with its buttons disabled until the removal has finished.
 
 ### 17.7 Browser preview
 
@@ -739,3 +792,25 @@ When localStorage is empty and the URL has no `?fresh`, the mock starts with
 settings `{ businessName: SAMPLES.boutique.businessName, preset: "boutique",
 theme: "system" }` and loads `SAMPLES.boutique` through the same loader, so
 "Remove sample data" also works in the preview. `resetMock(true)` does the same.
+Both use `buildSeed(now)` in `mock-backend.ts`. State stored before sample data
+existed has no `sampleContactIds` and reads as having no sample contacts.
+
+### 17.8 Parity fixture
+
+`src/lib/samples/expected-today.json` proves the two backends agree. It holds
+`now` (`"2026-03-10 11:00"`, local time) and, under `presets`, for every preset
+the Today screen right after its set is loaded at that moment:
+`counts` (`open`, `overdue`, `loggedToday`, `contacts`), the names in `recent`
+and `notSeen` in order, and the titles in `overdue`, `dueToday` and `next7` in
+order.
+
+- `src/lib/samples/expected-today.test.ts` loads each set into the mock at
+  `now` (fake timers), calls `get_today` and compares with the file through
+  `toMatchFileSnapshot`, so the file is written from the mock.
+- `every_set_gives_the_today_screen_of_the_mock` in `src-tauri/src/sample.rs`
+  reads the same file with `include_str!`, loads each embedded set at its `now`
+  with `load_sample`, runs `db::today_for` and compares.
+
+After changing a sample set, regenerate the file with
+`npx vitest run src/lib/samples/expected-today.test.ts -u`, then run
+`cargo test`; both must pass.
