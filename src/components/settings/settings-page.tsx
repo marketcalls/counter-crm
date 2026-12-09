@@ -352,13 +352,16 @@ type SampleStatus = { info: SampleInfo; contacts: number };
  * The "Sample data" card (contracts.md 17.6). Three states: sample contacts
  * are in the list (Remove, with an in-app confirm); the list is empty (Load);
  * or the owner already has contacts of their own (Load disabled, with the
- * reason). Its buttons are disabled while any sample data action runs.
+ * reason). Its buttons are disabled while any sample data action runs. When
+ * the list cannot be checked, the card shows the error with "Try again".
  */
 function SampleDataRow() {
   const { preset, version } = useApp();
   const { working, load, remove } = useSampleData();
   const [status, setStatus] = useState<SampleStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Bumped by "Try again" to check the list once more after a failure.
+  const [attempt, setAttempt] = useState(0);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // The count the confirm dialog names, kept while it closes after the removal.
   const [confirmCount, setConfirmCount] = useState(0);
@@ -379,7 +382,7 @@ function SampleDataRow() {
     return () => {
       cancelled = true;
     };
-  }, [version]);
+  }, [version, attempt]);
 
   const many = preset.many.toLowerCase();
 
@@ -408,7 +411,7 @@ function SampleDataRow() {
     body = (
       <div>
         <Button
-          variant="outline"
+          variant="destructive"
           size="sm"
           disabled={working}
           onClick={() => {
@@ -424,7 +427,23 @@ function SampleDataRow() {
   } else {
     description = `Add sample ${many} with timeline entries and follow-ups so you can look around first. You can remove them again here.`;
     if (!status) {
-      body = <span className="text-sm text-text-tertiary">{error ?? "Checking your list"}</span>;
+      body = error ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-sm text-danger">{error}</p>
+          <Button
+            variant="tertiary"
+            size="sm"
+            onClick={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <span className="text-sm text-text-tertiary">Checking your list</span>
+      );
     } else {
       const listEmpty = status.contacts === 0;
       body = (

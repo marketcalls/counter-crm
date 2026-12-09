@@ -697,8 +697,11 @@ per preset.
 - Tags only from the preset's tags; field keys only from the preset's fields;
   number fields are digits; date fields are real dates from 1930 to 2020; each
   field filled for at least half the contacts.
-- Interaction and task dates never before the contact was created; a follow-up
-  is never due before it was created; done after created.
+- Interaction and task dates never before the contact was created; on the day a
+  contact was added, its interactions are timed at or after its `createdTime`
+  (loading does not move them) and a follow-up done that day is not done before
+  the contact was added. A follow-up is never due before it was created; done
+  after created.
 - Open follow-ups: exactly 2 overdue, 3 due today, 4 due in 1 to 7 days, at most
   2 later; exactly 3 done; at most 2 open per contact.
 - At least 3 contacts not seen for 60 days or more; at least 1 added today and

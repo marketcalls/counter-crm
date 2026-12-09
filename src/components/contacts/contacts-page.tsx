@@ -73,6 +73,13 @@ export function ContactsPage() {
         if (cancelled) return;
         setAll(rows);
         setLoadError(null);
+        // With no contacts at all there is nothing to filter, so a search or
+        // tag remembered from before (say, before the sample data was removed)
+        // is dropped.
+        if (rows.length === 0) {
+          setText("");
+          setTag(null);
+        }
       })
       .catch((e) => {
         if (cancelled) return;

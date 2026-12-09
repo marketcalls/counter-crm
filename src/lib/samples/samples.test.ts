@@ -12,6 +12,10 @@ import { PRESET_ORDER, PRESETS } from "../presets";
 import { SAMPLES, type SampleContact } from "./index";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** The time a contact is added when its set gives no createdTime (17.2). */
+const DEFAULT_CREATED_TIME = "10:00";
+/** The time a done follow-up is marked done on loading (17.4). */
+const DONE_TIME = "18:00";
 const PRINTABLE_ASCII = /^[\x20-\x7E]*$/;
 const isInt = (n: unknown) => typeof n === "number" && Number.isInteger(n);
 
@@ -102,10 +106,17 @@ for (const key of PRESET_ORDER) {
       for (const c of contacts) {
         expect(isInt(c.createdDaysAgo) && c.createdDaysAgo >= 0 && c.createdDaysAgo <= 400, `${c.name}: createdDaysAgo`).toBe(true);
         if (c.createdTime !== undefined) expect(c.createdTime, `${c.name}: createdTime`).toMatch(HHMM);
+        // Zero-padded HH:MM strings compare in time order.
+        const createdTime = c.createdTime ?? DEFAULT_CREATED_TIME;
         for (const i of c.interactions) {
           expect(INTERACTION_KINDS, `${c.name}: kind`).toContain(i.kind);
           expect(isInt(i.daysAgo) && i.daysAgo >= 0 && i.daysAgo <= c.createdDaysAgo, `${c.name}: interaction daysAgo ${i.daysAgo}`).toBe(true);
           expect(i.time, `${c.name}: interaction time`).toMatch(HHMM);
+          // Loading does not move an interaction (17.4), so one logged on the day
+          // the contact was added must not be timed before the contact existed.
+          if (i.daysAgo === c.createdDaysAgo) {
+            expect(i.time >= createdTime, `${c.name}: interaction at ${i.time} is before the contact was added at ${createdTime}`).toBe(true);
+          }
           expect(i.note.length, `${c.name}: note length`).toBeGreaterThanOrEqual(3);
           expect(i.note.length, `${c.name}: note length`).toBeLessThanOrEqual(200);
         }
@@ -117,6 +128,11 @@ for (const key of PRESET_ORDER) {
           expect(t.dueInDays, `${c.name}: "${t.title}" is due before it was created`).toBeGreaterThanOrEqual(-t.createdDaysAgo);
           if (t.doneDaysAgo !== undefined) {
             expect(isInt(t.doneDaysAgo) && t.doneDaysAgo >= 0 && t.doneDaysAgo <= t.createdDaysAgo, `${c.name}: doneDaysAgo`).toBe(true);
+            // A follow-up is never older than its contact (17.4), so one done on
+            // the day the contact was added must not be done before it was added.
+            if (t.doneDaysAgo === c.createdDaysAgo) {
+              expect(DONE_TIME >= createdTime, `${c.name}: "${t.title}" is done before the contact was added at ${createdTime}`).toBe(true);
+            }
           }
         }
         expect(c.tasks.filter((t) => t.doneDaysAgo === undefined).length, `${c.name}: open follow-ups`).toBeLessThanOrEqual(2);

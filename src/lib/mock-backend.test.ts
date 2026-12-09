@@ -763,6 +763,11 @@ describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
     }
   });
 
+  // The zone the tests run in before the daylight saving block changes it.
+  // Recorded while the file is collected, before any test or hook runs.
+  const machineZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const machineOffset = new Date(2026, 6, 1, 12, 0).getTimezoneOffset();
+
   describe("daylight saving changes (the same rules and cases as sample.rs)", () => {
     // European rules for 2026: local 02:00 to 03:00 is skipped on 29 March and
     // happens twice on 25 October.
@@ -772,6 +777,10 @@ describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
 
     afterEach(() => {
       vi.unstubAllEnvs();
+      // When TZ was not set before, unstubbing deletes it. Node does not read
+      // the zone again when TZ is deleted (it keeps Europe/Berlin), only when
+      // TZ is set, so the machine zone is set explicitly.
+      if (process.env.TZ === undefined) process.env.TZ = machineZone;
     });
 
     it("uses the first valid time after a skipped local time", () => {
@@ -821,6 +830,11 @@ describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
         }
       }
     });
+  });
+
+  it("runs the tests after the daylight saving block in the machine zone again", () => {
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(machineZone);
+    expect(new Date(2026, 6, 1, 12, 0).getTimezoneOffset()).toBe(machineOffset);
   });
 
   it("uses 10:00 when a contact has no createdTime", () => {
