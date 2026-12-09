@@ -767,6 +767,9 @@ describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
   // Recorded while the file is collected, before any test or hook runs.
   const machineZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const machineOffset = new Date(2026, 6, 1, 12, 0).getTimezoneOffset();
+  // This file is type-checked with browser types only, so Node's process.env
+  // is reached through globalThis.
+  const nodeEnv = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 
   describe("daylight saving changes (the same rules and cases as sample.rs)", () => {
     // European rules for 2026: local 02:00 to 03:00 is skipped on 29 March and
@@ -780,7 +783,7 @@ describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
       // When TZ was not set before, unstubbing deletes it. Node does not read
       // the zone again when TZ is deleted (it keeps Europe/Berlin), only when
       // TZ is set, so the machine zone is set explicitly.
-      if (process.env.TZ === undefined) process.env.TZ = machineZone;
+      if (nodeEnv.TZ === undefined) nodeEnv.TZ = machineZone;
     });
 
     it("uses the first valid time after a skipped local time", () => {

@@ -42,7 +42,8 @@ const TABLE_MENUS = "[role=menu], [role=menuitem], [aria-haspopup]";
  * the count, tag quick filters and search, then the record table. Up and Down
  * move the selection, Enter opens it, clicking a name opens the side panel.
  * With no contacts at all the empty state also offers "Add sample data"
- * (contracts.md 17.6); a filter that matches nothing does not.
+ * (contracts.md 17.6), even if a search or tag was remembered; a filter that
+ * matches nothing in a list that has contacts does not.
  */
 export function ContactsPage() {
   const { preset, version, panel, openQuickAdd, openContact } = useApp();
@@ -237,22 +238,12 @@ export function ContactsPage() {
   const narrow = width < 560;
   const maxChips = narrow ? 0 : width < 720 ? 2 : width < 900 ? 4 : 6;
 
+  // No contacts at all, whatever the filter: the list itself is empty, so the
+  // page offers New and "Add sample data" rather than "No {many} match".
+  const noContacts = all !== null && all.length === 0;
+
   let body;
-  if (rows === null) {
-    body = error ? (
-      <EmptyState
-        className="h-full"
-        icon={CircleAlert}
-        title={`Could not load ${many}`}
-        description={error}
-        action={
-          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-            Try again
-          </Button>
-        }
-      />
-    ) : null;
-  } else if (rows.length === 0 && !filtering) {
+  if (noContacts) {
     body = (
       <EmptyState
         className="h-full"
@@ -270,7 +261,22 @@ export function ContactsPage() {
         }
       />
     );
+  } else if (rows === null) {
+    body = error ? (
+      <EmptyState
+        className="h-full"
+        icon={CircleAlert}
+        title={`Could not load ${many}`}
+        description={error}
+        action={
+          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
+        }
+      />
+    ) : null;
   } else if (rows.length === 0) {
+    // Only reachable while filtering: unfiltered, rows is the list itself.
     body = (
       <EmptyState
         className="h-full"

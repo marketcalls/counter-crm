@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listContacts } from "@/lib/api";
 import { addDays, todayLocal } from "@/lib/format";
 
-import { setTableFilter } from "./contact-utils";
+import { getTableFilter, setTableFilter } from "./contact-utils";
 import { ContactsPage } from "./contacts-page";
 import { fakeApp, renderWithApp, sampleRow } from "./test-helpers";
 
@@ -193,5 +193,33 @@ describe("ContactsPage", () => {
     const buttons = screen.getAllByRole("button", { name: "New customer" });
     await user.click(buttons[buttons.length - 1]);
     expect(app.openQuickAdd).toHaveBeenCalled();
+  });
+
+  it("an empty list shows the no-contacts empty state even with a remembered filter, and drops the filter", async () => {
+    // As after picking Bridal and searching, then removing the sample data in Settings.
+    setTableFilter({ query: "Meera", tag: "Bridal" });
+    vi.mocked(listContacts).mockResolvedValue([]);
+    renderWithApp(<ContactsPage />);
+
+    expect(await screen.findByText("No customers yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add sample data" })).toBeInTheDocument();
+    expect(screen.queryByText("No customers match")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+    await waitFor(() => expect(getTableFilter()).toEqual({ query: "", tag: null }));
+    expect(screen.getByRole("searchbox", { name: "Search customers" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Bridal" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("a filter that matches nothing in a list with contacts offers Clear filters, not sample data", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listContacts).mockImplementation(async (opts = {}) => (opts.query ? [] : rows));
+    renderWithApp(<ContactsPage />);
+    await screen.findByText("Ananya Rao");
+
+    await user.type(screen.getByRole("searchbox", { name: "Search customers" }), "zzz");
+    expect(await screen.findByText("No customers match")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add sample data" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("Ananya Rao")).toBeInTheDocument();
   });
 });
