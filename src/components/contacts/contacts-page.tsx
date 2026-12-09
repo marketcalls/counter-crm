@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, Search, SearchX, User, X } from "lucide-react";
+import { ChevronDown, CircleAlert, Plus, Search, SearchX, User, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
@@ -13,13 +13,28 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { errorMessage, listContacts, type ContactRow } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { tagColor } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { filterArgs, getTableFilter, setTableFilter } from "./contact-utils";
+import { filterArgs, getTableFilter, isTypingTarget, setTableFilter } from "./contact-utils";
 import { ContactsTable } from "./contacts-table";
+
+/** The result of one search and tag filter: its rows, or the error that came back instead. */
+type Filtered = { query: string; tag: string | null; rows: ContactRow[] | null; error: string | null };
+
+/**
+ * Places that use Up and Down themselves, so the page leaves those keys alone:
+ * dialogs, menus and their triggers, lists, tabs, segmented controls and the
+ * side panel.
+ */
+const OWN_ARROW_KEYS =
+  "[role=dialog], [role=alertdialog], [role=menu], [role=menubar], [aria-haspopup], [role=combobox], [role=listbox], [role=tablist], [role=radiogroup], [role=slider], [role=tree], [role=grid], [data-slot=side-panel]";
+
+/** Menus inside the table (the phone pill) and their triggers handle the arrows and Enter themselves. */
+const TABLE_MENUS = "[role=menu], [role=menuitem], [aria-haspopup]";
 
 /**
  * Contacts page (prd.md F3, design.md 5.3): top bar with Create, view bar with
@@ -33,10 +48,15 @@ export function ContactsPage() {
   const width = useWidth(rootRef);
 
   const [text, setText] = useState(() => getTableFilter().query);
-  const query = useDebounced(text.trim(), 150);
+  const trimmed = text.trim();
+  const debounced = useDebounced(trimmed, 150);
+  // Clearing the box shows every row at once; typing waits for the debounce.
+  const query = trimmed === "" ? "" : debounced;
   const [tag, setTag] = useState<string | null>(() => getTableFilter().tag);
   const [all, setAll] = useState<ContactRow[] | null>(null);
-  const [filtered, setFiltered] = useState<ContactRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [filtered, setFiltered] = useState<Filtered | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const filtering = query !== "" || tag !== null;
 
@@ -47,15 +67,19 @@ export function ContactsPage() {
     let cancelled = false;
     listContacts()
       .then((rows) => {
-        if (!cancelled) setAll(rows);
+        if (cancelled) return;
+        setAll(rows);
+        setLoadError(null);
       })
       .catch((e) => {
-        if (!cancelled) toast.error(errorMessage(e));
+        if (cancelled) return;
+        setLoadError(errorMessage(e));
+        toast.error(errorMessage(e));
       });
     return () => {
       cancelled = true;
     };
-  }, [version]);
+  }, [version, attempt]);
 
   // The filtered list, only while a search or tag filter is active.
   useEffect(() => {
@@ -66,17 +90,30 @@ export function ContactsPage() {
     let cancelled = false;
     listContacts(filterArgs({ query, tag }))
       .then((rows) => {
-        if (!cancelled) setFiltered(rows);
+        if (!cancelled) setFiltered({ query, tag, rows, error: null });
       })
       .catch((e) => {
-        if (!cancelled) toast.error(errorMessage(e));
+        if (cancelled) return;
+        const error = errorMessage(e);
+        // A failed refresh keeps the rows already shown for the same filter.
+        setFiltered((prev) =>
+          prev && prev.rows && prev.query === query && prev.tag === tag ? prev : { query, tag, rows: null, error },
+        );
+        toast.error(error);
       });
     return () => {
       cancelled = true;
     };
-  }, [query, tag, version, filtering]);
+  }, [query, tag, version, attempt, filtering]);
 
-  const rows = filtering ? (filtered ?? all) : all;
+  // While a new search runs, the previous rows stay on screen (marked busy).
+  const rows = filtering && filtered ? filtered.rows : all;
+  const error = rows === null ? ((filtering ? filtered?.error : null) ?? loadError) : null;
+  // True while the rows on screen do not belong to the text in the box and the tag yet.
+  const stale =
+    trimmed !== "" || tag !== null
+      ? filtered === null || filtered.rows === null || filtered.query !== trimmed || filtered.tag !== tag
+      : all === null;
 
   // The contact open in the side panel is the selected row.
   const panelContactId = panel?.kind === "contact" ? panel.contactId : null;
@@ -103,8 +140,9 @@ export function ContactsPage() {
     [openContact],
   );
 
-  // Up and Down also work before anything has focus (a fresh page): they move
-  // the selection and put the focus on the table.
+  // Up and Down also work while the focus is outside the table, for example
+  // on the sidebar button that opened this page: they move the selection and
+  // put the focus on the table, so Enter opens the row next.
   const moveRef = useRef(move);
   useEffect(() => {
     moveRef.current = move;
@@ -113,9 +151,9 @@ export function ContactsPage() {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      if (e.target !== document.body) return;
+      if (!pageOwnsArrows(e.target, tableRef.current)) return;
       e.preventDefault();
-      tableRef.current?.focus();
+      tableRef.current?.focus({ preventScroll: true });
       moveRef.current(e.key === "ArrowDown" ? 1 : -1);
     };
     window.addEventListener("keydown", onKey);
@@ -123,13 +161,15 @@ export function ContactsPage() {
   }, []);
 
   function onTableKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    // Events from the phone menu (rendered in a portal) bubble here through React too.
+    if (e.target instanceof Element && e.target.closest(TABLE_MENUS)) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       move(e.key === "ArrowDown" ? 1 : -1);
     } else if (e.key === "Enter") {
-      // Buttons inside the table (name chip, phone menu) handle their own Enter.
-      if (e.target instanceof HTMLElement && e.target.closest("button, input, [role=menuitem]")) return;
+      // Buttons inside the table (name chip, checkboxes) handle their own Enter.
+      if (e.target instanceof Element && e.target.closest("button, input")) return;
       if (selectedId !== null) {
         e.preventDefault();
         open(selectedId);
@@ -137,14 +177,37 @@ export function ContactsPage() {
     }
   }
 
+  // Enter in the search box opens the selected row, or the first one, of the
+  // results for the text now in the box. Pressed before those results are in
+  // (inside the debounce or while the search runs), it searches at once
+  // instead of opening a row of the previous list. Only the latest Enter counts.
+  const enterSeq = useRef(0);
+  async function openBestMatch() {
+    const seq = ++enterSeq.current;
+    const pick = (list: ContactRow[]) => list.find((r) => r.id === selectedId) ?? list[0];
+    if (!stale && rows) {
+      const target = pick(rows);
+      if (target) open(target.id);
+      return;
+    }
+    try {
+      const fresh = await listContacts(filterArgs({ query: trimmed, tag }));
+      if (seq !== enterSeq.current) return;
+      const target = pick(fresh);
+      if (target) open(target.id);
+    } catch (e) {
+      if (seq === enterSeq.current) toast.error(errorMessage(e));
+    }
+  }
+
   function onSearchKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       move(e.key === "ArrowDown" ? 1 : -1);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const target = rows?.find((r) => r.id === selectedId) ?? rows?.[0];
-      if (target) open(target.id);
+      void openBestMatch();
     } else if (e.key === "Escape" && text) {
       e.preventDefault();
       e.stopPropagation();
@@ -159,18 +222,33 @@ export function ContactsPage() {
 
   const one = preset.one.toLowerCase();
   const many = preset.many.toLowerCase();
-  const count = rows?.length ?? 0;
-  const maxChips = width < 720 ? 2 : width < 900 ? 4 : 6;
+  // Narrow main area (small window with the panel open): tags go into the menu
+  // and the search box shrinks, so "All {plural}" and the count stay readable.
+  const narrow = width < 560;
+  const maxChips = narrow ? 0 : width < 720 ? 2 : width < 900 ? 4 : 6;
 
   let body;
-  if (all === null) {
-    body = null;
-  } else if (all.length === 0 && !filtering) {
+  if (rows === null) {
+    body = error ? (
+      <EmptyState
+        className="h-full"
+        icon={CircleAlert}
+        title={`Could not load ${many}`}
+        description={error}
+        action={
+          <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
+        }
+      />
+    ) : null;
+  } else if (rows.length === 0 && !filtering) {
     body = (
       <EmptyState
         className="h-full"
         icon={User}
-        title={`No ${many} yet. Add your first one.`}
+        title={`No ${many} yet`}
+        description="Add your first one."
         action={
           <Button size="sm" onClick={() => openQuickAdd()}>
             <Plus />
@@ -179,7 +257,7 @@ export function ContactsPage() {
         }
       />
     );
-  } else if (rows && rows.length === 0) {
+  } else if (rows.length === 0) {
     body = (
       <EmptyState
         className="h-full"
@@ -193,7 +271,7 @@ export function ContactsPage() {
         }
       />
     );
-  } else if (rows) {
+  } else {
     body = (
       <ContactsTable
         rows={rows}
@@ -223,13 +301,13 @@ export function ContactsPage() {
         left={
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate font-medium">All {many}</span>
-            {all !== null && <span className="text-text-tertiary tabular-nums">{count}</span>}
+            {rows !== null && <span className="text-text-tertiary tabular-nums">{rows.length}</span>}
           </div>
         }
         right={
           <>
             <TagFilters options={tagOptions} active={tag} maxVisible={maxChips} onChange={setTag} />
-            <div className="relative ml-1 w-[180px]">
+            <div className={cn("relative ml-1", narrow ? "w-[140px]" : "w-[180px]")}>
               <Search
                 className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-text-tertiary"
                 strokeWidth={1.6}
@@ -245,14 +323,19 @@ export function ContactsPage() {
                 onKeyDown={onSearchKeyDown}
               />
               {text && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setText("")}
-                  className="absolute top-1/2 right-1 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-text-tertiary outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setText("")}
+                      className="absolute top-1/2 right-1 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-text-tertiary outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>Clear search</TooltipContent>
+                </Tooltip>
               )}
             </div>
           </>
@@ -262,13 +345,28 @@ export function ContactsPage() {
         ref={tableRef}
         tabIndex={0}
         aria-label={`${preset.many} table`}
+        aria-busy={stale || undefined}
         onKeyDown={onTableKeyDown}
-        className="min-h-0 flex-1 overflow-auto outline-none"
+        className="min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
       >
         {body}
       </div>
     </div>
   );
+}
+
+/**
+ * True when Up or Down pressed with the focus on `target` should move the
+ * table selection: the focus is on the page body or on a plain control such
+ * as a sidebar button, not in a text field, not in the table (which has its
+ * own handler) and not in a place that uses the arrows itself.
+ */
+function pageOwnsArrows(target: EventTarget | null, table: HTMLElement | null): boolean {
+  if (target === null || target === document.body || target === document.documentElement) return true;
+  if (!(target instanceof Element)) return false;
+  if (isTypingTarget(target)) return false;
+  if (table?.contains(target)) return false;
+  return target.closest(OWN_ARROW_KEYS) === null;
 }
 
 /** Quick tag filters: chips that toggle one tag, extra tags in a menu. */
@@ -314,7 +412,7 @@ function TagFilters({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button variant="tertiary" size="xs" className="px-1.5">
-              {rest.length} more
+              {visible.length === 0 ? "Tags" : `${rest.length} more`}
               <ChevronDown className="size-3" />
             </Button>
           </DropdownMenuTrigger>

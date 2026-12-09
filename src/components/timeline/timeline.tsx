@@ -22,6 +22,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   addInteraction,
   deleteInteraction,
@@ -32,6 +33,7 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { dayGroupLabel, timeLabel } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** Icons from design.md 4.8. */
 const KIND_ICONS: Record<InteractionKind, LucideIcon> = {
@@ -42,6 +44,12 @@ const KIND_ICONS: Record<InteractionKind, LucideIcon> = {
 };
 
 type DayGroup = { label: string; entries: Interaction[] };
+
+/**
+ * What the line under an entry's icon leads to: the next entry of the same
+ * day, the next day's label (the line carries on through it) or nothing.
+ */
+type Connector = "entry" | "day" | "none";
 
 /** "The visit from today at 4:05 pm is removed from the timeline." */
 function describeEntry(entry: Interaction): string {
@@ -189,22 +197,33 @@ export function Timeline({
       {groups.length === 0 ? (
         <EmptyState icon={Clock} title="No activity yet" description="Log the first visit or call." />
       ) : (
-        <div className="flex flex-col gap-4">
-          {groups.map((group) => (
-            <section key={group.label} aria-label={group.label}>
-              <h3 className="mb-2 text-xs font-semibold text-text-tertiary">{group.label}</h3>
-              <ol className="flex flex-col">
-                {group.entries.map((entry, i) => (
-                  <TimelineEntry
-                    key={entry.id}
-                    entry={entry}
-                    last={i === group.entries.length - 1}
-                    onDelete={() => setPendingDelete(entry)}
-                  />
-                ))}
-              </ol>
-            </section>
-          ))}
+        <div className="flex flex-col">
+          {groups.map((group, gi) => {
+            const lastDay = gi === groups.length - 1;
+            return (
+              <section key={group.label} aria-label={group.label}>
+                <div className="flex gap-3">
+                  {/* One connector runs through every day: it passes beside each day label. */}
+                  <div className="flex w-6 shrink-0 justify-center" aria-hidden>
+                    {gi > 0 && <span className="mb-1 w-px bg-border" />}
+                  </div>
+                  <h3 className={cn("pb-2 text-xs font-semibold text-text-tertiary", gi > 0 && "pt-1")}>
+                    {group.label}
+                  </h3>
+                </div>
+                <ol className="flex flex-col">
+                  {group.entries.map((entry, i) => (
+                    <TimelineEntry
+                      key={entry.id}
+                      entry={entry}
+                      connector={i < group.entries.length - 1 ? "entry" : lastDay ? "none" : "day"}
+                      onDelete={() => setPendingDelete(entry)}
+                    />
+                  ))}
+                </ol>
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -232,7 +251,15 @@ export function Timeline({
 }
 
 /** One event: kind icon in a 24px circle, connector line, kind, time, note and a more menu. */
-function TimelineEntry({ entry, last, onDelete }: { entry: Interaction; last: boolean; onDelete: () => void }) {
+function TimelineEntry({
+  entry,
+  connector,
+  onDelete,
+}: {
+  entry: Interaction;
+  connector: Connector;
+  onDelete: () => void;
+}) {
   const Icon = KIND_ICONS[entry.kind] ?? StickyNote;
   return (
     <li className="group/entry flex gap-3">
@@ -240,23 +267,35 @@ function TimelineEntry({ entry, last, onDelete }: { entry: Interaction; last: bo
         <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-text-secondary">
           <Icon className="size-3.5" strokeWidth={1.6} aria-hidden />
         </span>
-        {!last && <span className="my-1 w-px flex-1 bg-border" aria-hidden />}
+        {connector !== "none" && (
+          <span
+            data-slot="timeline-connector"
+            // Toward a day label the line runs to the bottom edge, where the label's part of it starts.
+            className={cn("w-px flex-1 bg-border", connector === "day" ? "mt-1" : "my-1")}
+            aria-hidden
+          />
+        )}
       </div>
-      <div className={last ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-3"}>
+      <div className={connector === "none" ? "min-w-0 flex-1" : "min-w-0 flex-1 pb-3"}>
         <div className="flex h-6 items-center gap-2">
           <span className="font-medium">{entry.kind}</span>
           <span className="ml-auto text-sm text-text-tertiary tabular-nums">{timeLabel(entry.at)}</span>
           <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Entry actions"
-                className="size-5 opacity-0 group-hover/entry:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
-              >
-                <Ellipsis className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Entry actions"
+                    className="size-5 opacity-0 group-hover/entry:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+                  >
+                    <Ellipsis className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Entry actions</TooltipContent>
+            </Tooltip>
             <DropdownMenuContent align="end">
               <DropdownMenuItem variant="destructive" onSelect={onDelete}>
                 <Trash />

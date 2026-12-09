@@ -1,11 +1,13 @@
-import { ChevronDown, ChevronUp, Clock, Minimize2, SquareCheck, User, X } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Clock, Minimize2, SquareCheck, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ContactFollowUps } from "@/components/followups/contact-followups";
 import { TopBar } from "@/components/layout/top-bar";
 import { Timeline } from "@/components/timeline/timeline";
+import { Button } from "@/components/ui/button";
 import { AvatarTile, CountBadge } from "@/components/ui/chips";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage, listContacts, updateContact } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
@@ -27,7 +29,7 @@ type RecordTab = "timeline" | "followups";
  */
 export function RecordPage({ contactId }: { contactId: number }) {
   const { preset, panel, openContact, setExpanded, setView, closePanel, openQuickAdd, refresh, version } = useApp();
-  const { detail, applySaved } = useContactDetail(contactId);
+  const { detail, error, retry, applySaved } = useContactDetail(contactId);
   const [order, setOrder] = useState<number[] | null>(null);
 
   const tab: RecordTab =
@@ -117,6 +119,19 @@ export function RecordPage({ contactId }: { contactId: number }) {
   return (
     <div className="flex h-full flex-col">
       <TopBar icon={User} iconClassName="tag-sky bg-transparent" title={title} actions={actions} />
+      {!detail && error && (
+        <EmptyState
+          className="min-h-0 flex-1"
+          icon={CircleAlert}
+          title={`Could not load this ${preset.one.toLowerCase()}`}
+          description={error}
+          action={
+            <Button variant="outline" size="sm" onClick={retry}>
+              Try again
+            </Button>
+          }
+        />
+      )}
       {detail && (
         <div className="flex min-h-0 flex-1">
           <aside className="flex w-[350px] shrink-0 flex-col overflow-y-auto border-r border-border">

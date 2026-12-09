@@ -45,6 +45,19 @@ describe("Timeline", () => {
     expect(screen.getByText("Prefers cotton")).toBeInTheDocument();
   });
 
+  it("runs one connector line through the days, up to the oldest entry", () => {
+    const interactions = [
+      sampleInteraction({ id: 1, kind: "Visit", at: localIso(0, 10, 0) }),
+      sampleInteraction({ id: 2, kind: "Call", at: localIso(1, 12, 0) }),
+      sampleInteraction({ id: 3, kind: "Note", at: localIso(4, 9, 0) }),
+    ];
+    const { container } = renderWithApp(<Timeline contactId={5} interactions={interactions} onChange={vi.fn()} />);
+    // One entry per day: every entry but the oldest leads on to the next day.
+    expect(container.querySelectorAll('[data-slot="timeline-connector"]')).toHaveLength(2);
+    const oldest = within(screen.getAllByRole("region")[2]).getByRole("listitem");
+    expect(oldest.querySelector('[data-slot="timeline-connector"]')).toBeNull();
+  });
+
   it("logs an entry with the chosen kind and clears the input", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

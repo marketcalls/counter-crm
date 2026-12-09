@@ -43,6 +43,19 @@ describe("ContactPanel", () => {
     await waitFor(() => expect(app.closePanel).toHaveBeenCalled());
   });
 
+  it("shows Try again when the contact cannot load, and loads it again", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getContact)
+      .mockRejectedValueOnce({ code: "DB", message: "Database is locked" })
+      .mockResolvedValueOnce(sampleDetail({ id: 1, pinnedNote: "Allergic to wool" }));
+    renderWithApp(<ContactPanel contactId={1} tab="home" />);
+
+    expect(await screen.findByText("Could not load this customer")).toBeInTheDocument();
+    expect(screen.getByText("Database is locked")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Allergic to wool")).toBeInTheDocument();
+  });
+
   it("disables WhatsApp when there is no phone", async () => {
     vi.mocked(getContact).mockResolvedValue(sampleDetail({ phone: "" }));
     renderWithApp(<ContactPanel contactId={1} tab="home" />);

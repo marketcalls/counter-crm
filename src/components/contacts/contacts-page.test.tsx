@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -74,6 +74,42 @@ describe("ContactsPage", () => {
     expect(app.openContact).toHaveBeenCalledWith(11);
   });
 
+  it("arrow keys work while a button outside the table has the focus, such as the sidebar link", async () => {
+    const app = fakeApp();
+    renderWithApp(
+      <>
+        <button type="button">Go to customers</button>
+        <ContactsPage />
+      </>,
+      app,
+    );
+    await screen.findByText("Meera Iyer");
+
+    const nav = screen.getByRole("button", { name: "Go to customers" });
+    nav.focus();
+    fireEvent.keyDown(nav, { key: "ArrowDown" });
+    const table = screen.getByLabelText("Customers table");
+    expect(table).toHaveFocus();
+    fireEvent.keyDown(table, { key: "Enter" });
+    expect(app.openContact).toHaveBeenCalledWith(11);
+  });
+
+  it("leaves the arrow keys to the search box and to the phone menu in the table", async () => {
+    const app = fakeApp();
+    renderWithApp(<ContactsPage />, app);
+    await screen.findByText("Meera Iyer");
+    const table = screen.getByLabelText("Customers table");
+
+    // The phone pill opens its menu with ArrowDown; the table selection stays put.
+    const pill = screen.getByRole("button", { name: "Actions for +91 98450 11223" });
+    fireEvent.keyDown(pill, { key: "ArrowUp" });
+    fireEvent.keyDown(pill, { key: "ArrowDown" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.keyDown(within(menu).getAllByRole("menuitem")[0], { key: "ArrowDown" });
+    fireEvent.keyDown(table, { key: "Enter" });
+    expect(app.openContact).not.toHaveBeenCalled();
+  });
+
   it("opens the side panel when a name is clicked", async () => {
     const user = userEvent.setup();
     const app = fakeApp();
@@ -95,12 +131,65 @@ describe("ContactsPage", () => {
     await waitFor(() => expect(listContacts).toHaveBeenCalledWith({ query: undefined, tag: "Bridal" }));
   });
 
+  it("Enter in the search box opens the match for the typed text, even before the search ran", async () => {
+    const user = userEvent.setup();
+    const app = fakeApp();
+    vi.mocked(listContacts).mockImplementation(async (opts = {}) => {
+      const q = opts.query?.toLowerCase();
+      return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
+    });
+    renderWithApp(<ContactsPage />, app);
+    await screen.findByText("Ananya Rao");
+
+    // Typed and confirmed well inside the 150ms debounce.
+    await user.type(screen.getByRole("searchbox", { name: "Search customers" }), "meera{Enter}");
+    await waitFor(() => expect(app.openContact).toHaveBeenCalledWith(12));
+    expect(app.openContact).not.toHaveBeenCalledWith(11);
+  });
+
+  it("shows an error with Try again when the list cannot load", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listContacts).mockRejectedValueOnce({ code: "DB", message: "Database is locked" });
+    renderWithApp(<ContactsPage />);
+
+    expect(await screen.findByText("Could not load customers")).toBeInTheDocument();
+    expect(screen.getByText("Database is locked")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Ananya Rao")).toBeInTheDocument();
+  });
+
+  it("shows the tags that fit whole and +N for the rest", async () => {
+    // jsdom has no layout: each chip is 60px wide and the cell 164px.
+    const chipWidth = vi
+      .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.dataset.slot === "tag-chip" ? 60 : 0;
+      });
+    const cellWidth = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(164);
+    try {
+      vi.mocked(listContacts).mockResolvedValue([
+        sampleRow({ id: 21, name: "Kavya Menon", tags: ["VIP", "Bridal", "Regular", "Wholesale"] }),
+      ]);
+      renderWithApp(<ContactsPage />);
+      const row = (await screen.findByText("Kavya Menon")).closest("tr")!;
+      expect(within(row).getByText("VIP")).toBeInTheDocument();
+      expect(within(row).getByText("Bridal")).toBeInTheDocument();
+      expect(within(row).queryByText("Regular")).not.toBeInTheDocument();
+      expect(within(row).getByText("+2")).toBeInTheDocument();
+      expect(within(row).getByTitle("VIP, Bridal, Regular, Wholesale")).toBeInTheDocument();
+    } finally {
+      chipWidth.mockRestore();
+      cellWidth.mockRestore();
+    }
+  });
+
   it("shows the empty state with a create button", async () => {
     const user = userEvent.setup();
     const app = fakeApp();
     vi.mocked(listContacts).mockResolvedValue([]);
     renderWithApp(<ContactsPage />, app);
-    expect(await screen.findByText("No customers yet. Add your first one.")).toBeInTheDocument();
+    expect(await screen.findByText("No customers yet")).toBeInTheDocument();
+    expect(screen.getByText("Add your first one.")).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: "New customer" });
     await user.click(buttons[buttons.length - 1]);
     expect(app.openQuickAdd).toHaveBeenCalled();

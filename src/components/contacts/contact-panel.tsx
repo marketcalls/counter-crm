@@ -1,10 +1,11 @@
-import { Clock, House, Maximize2, Plus, SquareCheck, X } from "lucide-react";
+import { CircleAlert, Clock, House, Maximize2, Plus, SquareCheck, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { ContactFollowUps } from "@/components/followups/contact-followups";
 import { Timeline } from "@/components/timeline/timeline";
 import { Button } from "@/components/ui/button";
 import { AvatarTile, CountBadge } from "@/components/ui/chips";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { updateContact } from "@/lib/api";
 import { useApp, type PanelTab } from "@/lib/app-state";
@@ -26,8 +27,8 @@ const TABS: PanelTab[] = ["home", "timeline", "followups"];
  * contact no longer exists.
  */
 export function ContactPanel({ contactId, tab }: { contactId: number; tab: "home" | "timeline" | "followups" }) {
-  const { openContact, closePanel, setExpanded, openQuickAdd, refresh } = useApp();
-  const { detail, applySaved } = useContactDetail(contactId);
+  const { preset, openContact, closePanel, setExpanded, openQuickAdd, refresh } = useApp();
+  const { detail, error, retry, applySaved } = useContactDetail(contactId);
   const rootRef = useRef<HTMLDivElement>(null);
   const focusComposer = useRef(false);
 
@@ -77,8 +78,21 @@ export function ContactPanel({ contactId, tab }: { contactId: number; tab: "home
 
   if (!detail) {
     return (
-      <div ref={rootRef} className="flex h-full min-h-0 flex-col" aria-busy="true">
+      <div ref={rootRef} className="flex h-full min-h-0 flex-col" aria-busy={error ? undefined : "true"}>
         {header(null)}
+        {error && (
+          <EmptyState
+            className="min-h-0 flex-1"
+            icon={CircleAlert}
+            title={`Could not load this ${preset.one.toLowerCase()}`}
+            description={error}
+            action={
+              <Button variant="outline" size="sm" onClick={retry}>
+                Try again
+              </Button>
+            }
+          />
+        )}
       </div>
     );
   }

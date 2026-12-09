@@ -399,14 +399,23 @@ function openThenDone(tasks: StoredTask[]): StoredTask[] {
 }
 
 /**
- * Case-insensitive substring on name, tags and field values. The digits of the
- * query are matched against the phone only when the query has no letters, so
- * "Flat 4B" does not match every number with a 4 (db.rs ContactFilter).
+ * Phone needle of a query, as db.rs ContactFilter builds it: the digits of the
+ * query, only when the query has no letters (so "Flat 4B" does not match every
+ * number with a 4). Leading zeros are dropped, because a saved Indian number
+ * loses its trunk 0 ("098450 11223" is stored as "919845011223"), so the local
+ * form, or just "0984", still matches. A query of only zeros keeps them.
  */
+function phoneNeedle(query: string): string {
+  if (/\p{Alphabetic}/u.test(query)) return "";
+  const raw = query.replace(/[^0-9]/g, "");
+  return raw.replace(/^0+/, "") || raw;
+}
+
+/** Case-insensitive substring on name, tags and field values, plus the phone needle. */
 function matchesQuery(c: Contact, query: string): boolean {
   const needle = query.toLowerCase();
   if (c.name.toLowerCase().includes(needle)) return true;
-  const digits = /\p{Alphabetic}/u.test(query) ? "" : query.replace(/[^0-9]/g, "");
+  const digits = phoneNeedle(query);
   if (digits && c.phone.includes(digits)) return true;
   if (c.tags.some((t) => t.toLowerCase().includes(needle))) return true;
   return Object.values(c.fields).some((v) => v.toLowerCase().includes(needle));
