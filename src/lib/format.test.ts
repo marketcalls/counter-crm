@@ -28,7 +28,7 @@ import {
 } from "./format";
 import { PRESETS, TAG_COLORS } from "./presets";
 
-const RUPEE = "₹";
+const RUPEE = "\u20B9";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -329,8 +329,8 @@ describe("text helpers", () => {
     expect(initials("Ravi")).toBe("R");
     expect(initials("(Dr) Mehta")).toBe("D");
     expect(initials("9 Star Traders")).toBe("9");
-    expect(initials("élise")).toBe("É");
-    expect(initials("अनन्या")).toBe("अ");
+    expect(initials("\u00E9lise")).toBe("\u00C9");
+    expect(initials("\u0905\u0928\u0928\u094D\u092F\u093E")).toBe("\u0905");
     expect(initials("")).toBe("?");
     expect(initials("   ")).toBe("?");
     expect(initials("...")).toBe("?");
@@ -343,7 +343,7 @@ describe("text helpers", () => {
   });
 
   it("always returns a known tag colour", () => {
-    for (const text of ["", " ", "VIP", "Khata", "अनन्या", "a".repeat(500)]) {
+    for (const text of ["", " ", "VIP", "Khata", "\u0905\u0928\u0928\u094D\u092F\u093E", "a".repeat(500)]) {
       expect(TAG_COLORS).toContain(tagColor(text));
     }
   });

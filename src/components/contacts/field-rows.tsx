@@ -83,7 +83,7 @@ export function ContactFields({
               <ValuePill>{formatPhone(contact.phone)}</ValuePill>
             </InlineEdit>
             {contact.phone && (
-              <IconButton label="WhatsApp" onClick={() => openWhatsApp(contact.phone)}>
+              <IconButton label="Chat on WhatsApp" onClick={() => openWhatsApp(contact.phone)}>
                 <MessageCircle />
               </IconButton>
             )}

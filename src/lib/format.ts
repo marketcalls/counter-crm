@@ -304,8 +304,8 @@ function groupIndian(intDigits: string): string {
 }
 
 /**
- * Rupees with Indian grouping: 124000 to "₹1,24,000", 1234.5 to
- * "₹1,234.50", -2500 to "-₹2,500". Rounded to paise; whole amounts
+ * Rupees with Indian grouping: 124000 to "\u20B91,24,000", 1234.5 to
+ * "\u20B91,234.50", -2500 to "-\u20B92,500". Rounded to paise; whole amounts
  * show no decimals. "" for NaN or Infinity.
  */
 export function inr(n: number): string {
@@ -315,7 +315,7 @@ export function inr(n: number): string {
   const fraction = paise % 100;
   const sign = n < 0 && paise > 0 ? "-" : "";
   const decimals = fraction ? `.${pad2(fraction)}` : "";
-  return `${sign}₹${groupIndian(rupees.toFixed(0))}${decimals}`;
+  return `${sign}\u20B9${groupIndian(rupees.toFixed(0))}${decimals}`;
 }
 
 /** "1 customer", "3 customers", "1,200 customers". Pass the words already in the case you want. */
