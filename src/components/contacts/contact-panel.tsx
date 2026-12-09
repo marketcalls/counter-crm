@@ -1,12 +1,140 @@
+import { Clock, House, Maximize2, Plus, SquareCheck, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { ContactFollowUps } from "@/components/followups/contact-followups";
+import { Timeline } from "@/components/timeline/timeline";
+import { Button } from "@/components/ui/button";
+import { AvatarTile, CountBadge } from "@/components/ui/chips";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { updateContact } from "@/lib/api";
+import { useApp, type PanelTab } from "@/lib/app-state";
+
+import { ContactMoreMenu, WhatsAppButton } from "./contact-actions";
+import { toContactInput } from "./contact-utils";
+import { ContactFields } from "./field-rows";
+import { IconButton } from "./icon-button";
+import { InlineEdit } from "./inline-edit";
+import { useContactDetail } from "./use-contact-detail";
+
+const TABS: PanelTab[] = ["home", "timeline", "followups"];
+
 /**
- * Contact side panel content (prd.md F5): header, tabs Home, Timeline,
- * Follow-ups, footer. Rendered by SidePanel.
- * Owner: contacts. Placeholder from Foundation.
+ * Contact side panel content (prd.md F5, design.md 5.5): header with avatar,
+ * name, expand and close; tabs Home, Timeline and Follow-ups; footer with the
+ * more menu, WhatsApp and Log activity. Rendered by SidePanel with
+ * key={contactId}. Re-fetches on useApp().version and closes itself when the
+ * contact no longer exists.
  */
 export function ContactPanel({ contactId, tab }: { contactId: number; tab: "home" | "timeline" | "followups" }) {
+  const { openContact, closePanel, setExpanded, openQuickAdd, refresh } = useApp();
+  const { detail, applySaved } = useContactDetail(contactId);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [focusComposer, setFocusComposer] = useState(0);
+
+  // "Log activity" switches to the Timeline tab, then puts the cursor in the composer.
+  useEffect(() => {
+    if (focusComposer === 0 || tab !== "timeline") return;
+    rootRef.current?.querySelector<HTMLInputElement>('[data-slot="timeline-input"]')?.focus();
+  }, [focusComposer, tab, detail]);
+
+  const header = (name: string | null) => (
+    <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border-light px-3">
+      {name !== null && <AvatarTile name={name} size={20} />}
+      <div className="flex min-w-0 flex-1 items-center">
+        {detail && name !== null && (
+          <InlineEdit
+            variant="title"
+            label="Name"
+            value={detail.contact.name}
+            validate={(draft) => (draft.trim() ? null : "Name is required")}
+            onSave={async (draft) => {
+              const saved = await updateContact(detail.contact.id, {
+                ...toContactInput(detail.contact),
+                name: draft.trim(),
+              });
+              applySaved(saved);
+              refresh();
+            }}
+          >
+            <span className="truncate font-semibold">{name}</span>
+          </InlineEdit>
+        )}
+      </div>
+      <IconButton label="Open full page" onClick={() => setExpanded(true)} disabled={!detail}>
+        <Maximize2 />
+      </IconButton>
+      <IconButton label="Close" onClick={closePanel}>
+        <X />
+      </IconButton>
+    </div>
+  );
+
+  if (!detail) {
+    return (
+      <div ref={rootRef} className="flex h-full min-h-0 flex-col" aria-busy="true">
+        {header(null)}
+      </div>
+    );
+  }
+
+  const { contact, interactions, tasks } = detail;
+
   return (
-    <div className="p-3 text-text-tertiary">
-      Contact {contactId}, {tab}
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col" aria-label={contact.name}>
+      {header(contact.name)}
+
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          if ((TABS as string[]).includes(v)) openContact(contactId, v as PanelTab);
+        }}
+        className="min-h-0 flex-1 gap-0"
+      >
+        <div className="shrink-0 border-b border-border-light px-3">
+          <TabsList variant="line" className="gap-3 px-0">
+            <TabsTrigger value="home" className="flex-none px-0">
+              <House className="size-3.5" strokeWidth={1.6} aria-hidden />
+              Home
+            </TabsTrigger>
+            <TabsTrigger value="timeline" className="flex-none px-0">
+              <Clock className="size-3.5" strokeWidth={1.6} aria-hidden />
+              Timeline
+            </TabsTrigger>
+            <TabsTrigger value="followups" className="flex-none px-0">
+              <SquareCheck className="size-3.5" strokeWidth={1.6} aria-hidden />
+              Follow-ups
+              {contact.openFollowUps > 0 && <CountBadge count={contact.openFollowUps} />}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="home" className="min-h-0 overflow-y-auto p-3 text-base">
+          <ContactFields contact={contact} onSaved={applySaved} onEdit={() => openQuickAdd(contact.id)} />
+        </TabsContent>
+        <TabsContent value="timeline" className="min-h-0 overflow-y-auto p-3 text-base">
+          <Timeline contactId={contact.id} interactions={interactions} onChange={refresh} />
+        </TabsContent>
+        <TabsContent value="followups" className="min-h-0 overflow-y-auto p-3 text-base">
+          <ContactFollowUps contactId={contact.id} tasks={tasks} onChange={refresh} />
+        </TabsContent>
+      </Tabs>
+
+      <div className="flex h-11 shrink-0 items-center gap-2 border-t border-border bg-muted px-3">
+        <ContactMoreMenu detail={detail} />
+        <div className="ml-auto flex items-center gap-2">
+          <WhatsAppButton phone={contact.phone} />
+          <Button
+            size="sm"
+            onClick={() => {
+              openContact(contactId, "timeline");
+              setFocusComposer((n) => n + 1);
+            }}
+          >
+            <Plus />
+            Log activity
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

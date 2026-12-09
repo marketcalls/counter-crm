@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   addDays,
@@ -381,16 +381,13 @@ describe("text helpers", () => {
 const ZONES = ["Asia/Kolkata", "America/Los_Angeles", "Pacific/Kiritimati", "America/St_Johns", "America/Santiago", "UTC"];
 
 describe.each(ZONES)("in time zone %s", (zone) => {
-  let previous: string | undefined;
-
+  // Node re-reads the time zone whenever the TZ variable changes.
   beforeAll(() => {
-    previous = process.env.TZ;
-    process.env.TZ = zone;
+    vi.stubEnv("TZ", zone);
   });
 
   afterAll(() => {
-    if (previous === undefined) delete process.env.TZ;
-    else process.env.TZ = previous;
+    vi.unstubAllEnvs();
   });
 
   it("is really running in that zone", () => {

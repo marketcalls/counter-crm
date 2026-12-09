@@ -270,8 +270,8 @@ function isYmd(text: string): boolean {
  * Validation and cleaning for create and update: trimmed name (required),
  * normalised phone, trimmed tags without empties or repeats (case-insensitive,
  * first spelling kept; commas split, since SQLite stores tags comma separated),
- * trimmed pinned note, trimmed field values with empty ones dropped, keys sorted
- * (Rust keeps fields in a BTreeMap).
+ * trimmed pinned note, trimmed field keys and values with empty ones dropped,
+ * keys sorted (Rust keeps fields in a BTreeMap).
  */
 function cleanInput(input: ContactInput): ContactInput {
   const name = input.name.trim();
@@ -286,11 +286,14 @@ function cleanInput(input: ContactInput): ContactInput {
     tags.push(tag);
   }
 
-  const fields: Record<string, string> = {};
+  const trimmed = new Map<string, string>();
   for (const key of Object.keys(input.fields).sort()) {
+    const k = key.trim();
     const value = input.fields[key].trim();
-    if (key.trim() && value) fields[key] = value;
+    if (k && value) trimmed.set(k, value);
   }
+  const fields: Record<string, string> = {};
+  for (const key of [...trimmed.keys()].sort()) fields[key] = trimmed.get(key) ?? "";
 
   return { name, phone: normalizePhone(input.phone), tags, pinnedNote: input.pinnedNote.trim(), fields };
 }
@@ -408,11 +411,15 @@ function openThenDone(tasks: StoredTask[]): StoredTask[] {
   return [...open, ...done];
 }
 
-/** Case-insensitive substring on name, tags and field values; digits of the query on the phone. */
+/**
+ * Case-insensitive substring on name, tags and field values. The digits of the
+ * query are matched against the phone only when the query has no letters, so
+ * "Flat 4B" does not match every number with a 4 (db.rs ContactFilter).
+ */
 function matchesQuery(c: Contact, query: string): boolean {
   const needle = query.toLowerCase();
   if (c.name.toLowerCase().includes(needle)) return true;
-  const digits = query.replace(/[^0-9]/g, "");
+  const digits = /\p{Alphabetic}/u.test(query) ? "" : query.replace(/[^0-9]/g, "");
   if (digits && c.phone.includes(digits)) return true;
   if (c.tags.some((t) => t.toLowerCase().includes(needle))) return true;
   return Object.values(c.fields).some((v) => v.toLowerCase().includes(needle));
@@ -440,7 +447,7 @@ function saveSettings(settings: Settings): Settings {
   const businessName = settings.businessName.trim();
   if (!businessName) fail("VALIDATION", "Business name is required");
   // Count characters (code points) as Rust's chars().count() does.
-  if ([...businessName].length > 60) fail("VALIDATION", "Business name can be at most 60 characters");
+  if ([...businessName].length > 60) fail("VALIDATION", "Business name must be 60 characters or fewer");
   const data = state();
   data.settings = { businessName, preset: settings.preset, theme: settings.theme };
   persist();
@@ -518,13 +525,14 @@ function deleteInteraction(id: number): null {
   return null;
 }
 
+/** Checks the title, then the date, then the contact, in the same order as db.rs. */
 function addTask(contactId: number, title: string, dueDate: string): Task {
   const data = state();
-  findContact(data, contactId);
   const cleanTitle = title.trim();
   if (!cleanTitle) fail("VALIDATION", "Title is required");
   const due = dueDate.trim();
   if (!isYmd(due)) fail("VALIDATION", "Due date is invalid");
+  findContact(data, contactId);
   const task: StoredTask = {
     id: nextId(data.tasks),
     contactId,
@@ -538,10 +546,11 @@ function addTask(contactId: number, title: string, dueDate: string): Task {
   return toTask(task, contactNames(data));
 }
 
+/** done stamps now, but an already done task keeps its time (COALESCE in db.rs); false reopens. */
 function setTaskDone(id: number, done: boolean): Task {
   const data = state();
   const task = findTask(data, id);
-  task.doneAt = done ? now() : null;
+  task.doneAt = done ? (task.doneAt ?? now()) : null;
   persist();
   return toTask(task, contactNames(data));
 }
@@ -569,7 +578,8 @@ function todayFor(data: MockDb, today: string): Today {
   const rows = data.contacts.map((c) => toRow(c, agg));
   const recent = [...rows].sort((a, b) => cmp(b.createdAt, a.createdAt) || b.id - a.id).slice(0, 5);
   // Last activity on a local date 60 or more days before today. The stamp is
-  // local, so its first 10 characters are that local date.
+  // local, so its first 10 characters are that local date. Contacts with no
+  // activity at all are left out (contracts.md 5.1, prd.md F8).
   const cutoff = addDaysYmd(today, -60);
   const notSeen = rows
     .filter((r) => r.lastActivityAt !== null && r.lastActivityAt.slice(0, 10) <= cutoff)

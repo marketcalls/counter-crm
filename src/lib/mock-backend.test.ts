@@ -142,6 +142,8 @@ describe("validation and cleaning", () => {
     expect((await rejection(addTask(c.id, "Call", "2026-02-30"))).message).toBe("Due date is invalid");
     expect((await rejection(addTask(c.id, "Call", "9 Dec"))).code).toBe("VALIDATION");
     expect((await rejection(addTask(999, "Call", TODAY))).code).toBe("NOT_FOUND");
+    // Like db.rs, the title and date are checked before the contact.
+    expect((await rejection(addTask(999, " ", TODAY))).code).toBe("VALIDATION");
     expect((await rejection(addInteraction(999, "Visit", ""))).code).toBe("NOT_FOUND");
     expect((await rejection(getContact(999))).message).toBe("Contact not found");
     expect((await rejection(updateContact(999, input("X")))).code).toBe("NOT_FOUND");
@@ -159,7 +161,7 @@ describe("validation and cleaning", () => {
     const empty = await rejection(saveSettings({ businessName: " ", preset: "other", theme: "system" }));
     expect(empty.code).toBe("VALIDATION");
     const long = await rejection(saveSettings({ businessName: "x".repeat(61), preset: "other", theme: "system" }));
-    expect(long.code).toBe("VALIDATION");
+    expect(long).toEqual({ code: "VALIDATION", message: "Business name must be 60 characters or fewer" });
     await expect(saveSettings({ businessName: "x".repeat(60), preset: "other", theme: "system" })).resolves.toBeTruthy();
   });
 
@@ -224,6 +226,15 @@ describe("ordering", () => {
     expect((await listContacts({ tag: "VIP" })).map((r) => r.id)).toEqual([priya.id, meera.id]);
     expect((await listContacts({ tag: "VI" })).map((r) => r.id)).toEqual([]);
     expect(await listContacts({ query: "", tag: "" })).toHaveLength(3);
+  });
+
+  it("matches phone digits only when the query has no letters", async () => {
+    const flat = await createContact(input("Kamala Rao", "", { fields: { address: "Flat 4B, MG Road" } }));
+    await createContact(input("Lata Joshi", "94440 12121"));
+    expect((await listContacts({ query: "flat 4b" })).map((r) => r.id)).toEqual([flat.id]);
+    // A digits-only query matches field text and phone digits alike.
+    expect(await listContacts({ query: "4" })).toHaveLength(2);
+    expect((await listContacts({ query: "+91 94440" }))[0].name).toBe("Lata Joshi");
   });
 
   it("lists interactions newest first and tasks open by due date, then done by done time", async () => {
@@ -441,6 +452,8 @@ describe("timestamps", () => {
     expect((await setTaskDone(t.id, true)).doneAt).toBe(expected);
 
     setNow(2026, 12, 9, 17, 0);
+    // Ticking an already done follow-up keeps its first done time, as in db.rs.
+    expect((await setTaskDone(t.id, true)).doneAt).toBe(expected);
     const updated = await updateContact(c.id, input("Meera R Iyer"));
     expect(updated.createdAt).toBe(expected);
     expect(updated.updatedAt).not.toBe(expected);

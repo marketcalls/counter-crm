@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ContactPanel } from "@/components/contacts/contact-panel";
 import { SearchPanel } from "@/components/search/search-panel";
-import { useApp, type Panel } from "@/lib/app-state";
+import { AppContext, useApp, type Panel } from "@/lib/app-state";
 import { cn } from "@/lib/utils";
 
 /** design.md 4.6: normal motion, used for the panel slide. */
@@ -19,32 +19,44 @@ export function overlayOpen(): boolean {
 
 export function isEditable(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
+  return (
+    target.isContentEditable ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT"
+  );
 }
 
 /**
  * Right-hand panel slot (design.md 5.5 and 5.10): 400px, background primary,
  * left border, strong shadow. The slot grows from 0 to 400px over 300ms, so
  * the page beside it shrinks instead of being covered (design.md 3.1 and
- * section 8) and the panel slides in from the right edge. While closing, the
- * last panel stays rendered until the slide has finished.
+ * section 8) and the panel slides in from the right edge.
+ *
+ * While closing, the last panel stays on screen until the slide has finished.
+ * It sees the app state as it was when it closed (same panel, same version),
+ * so a refresh() during the slide, for example right after a delete, does not
+ * make it fetch again.
  *
  * Esc closes the panel unless a dialog or menu handled it first. Esc in a text
  * field inside a contact panel only leaves the field (inline edits and the
  * composer use Esc to cancel); in the search panel it closes the panel.
  */
 export function SidePanel() {
-  const { panel, closePanel } = useApp();
-  const [shown, setShown] = useState<Panel>(panel);
+  const app = useApp();
+  const { panel, version, closePanel } = app;
+  const [last, setLast] = useState<{ panel: Panel; version: number }>({ panel, version });
   const asideRef = useRef<HTMLElement>(null);
 
-  // Keep the last panel while the slot animates closed (state derived during render).
-  if (panel !== null && panel !== shown) setShown(panel);
+  // Remember the open panel and its data version (state derived during render).
+  if (panel !== null && (panel !== last.panel || version !== last.version)) {
+    setLast({ panel, version });
+  }
 
   useEffect(() => {
     if (panel !== null) return;
-    const timer = window.setTimeout(() => setShown(null), PANEL_MS);
-    return () => window.clearTimeout(timer);
+    const timer = setTimeout(() => setLast((l) => ({ ...l, panel: null })), PANEL_MS);
+    return () => clearTimeout(timer);
   }, [panel]);
 
   useEffect(() => {
@@ -67,7 +79,13 @@ export function SidePanel() {
   }, [panel, closePanel]);
 
   const open = panel !== null;
-  const content = panel ?? shown;
+  const content = panel ?? last.panel;
+  const closing = !open && content !== null;
+
+  const frozen = useMemo(
+    () => (closing ? { ...app, panel: last.panel, version: last.version } : app),
+    [closing, app, last.panel, last.version],
+  );
 
   return (
     <div
@@ -79,19 +97,21 @@ export function SidePanel() {
       )}
     >
       {content && (
-        <aside
-          ref={asideRef}
-          data-slot="side-panel"
-          aria-label={content.kind === "search" ? "Search" : "Record"}
-          inert={!open}
-          className="absolute inset-y-0 left-0 flex w-[400px] flex-col overflow-hidden border-l border-border bg-background shadow-(--shadow-strong)"
-        >
-          {content.kind === "contact" ? (
-            <ContactPanel key={content.contactId} contactId={content.contactId} tab={content.tab} />
-          ) : (
-            <SearchPanel />
-          )}
-        </aside>
+        <AppContext.Provider value={frozen}>
+          <aside
+            ref={asideRef}
+            data-slot="side-panel"
+            aria-label={content.kind === "search" ? "Search" : "Record"}
+            inert={closing}
+            className="absolute inset-y-0 left-0 flex w-[400px] flex-col overflow-hidden border-l border-border bg-background shadow-(--shadow-strong)"
+          >
+            {content.kind === "contact" ? (
+              <ContactPanel key={content.contactId} contactId={content.contactId} tab={content.tab} />
+            ) : (
+              <SearchPanel />
+            )}
+          </aside>
+        </AppContext.Provider>
       )}
     </div>
   );

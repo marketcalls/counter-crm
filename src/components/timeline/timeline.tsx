@@ -34,7 +34,7 @@ import { useApp } from "@/lib/app-state";
 import { dayGroupLabel, timeLabel } from "@/lib/format";
 
 /** Icons from design.md 4.8. */
-export const KIND_ICONS: Record<InteractionKind, LucideIcon> = {
+const KIND_ICONS: Record<InteractionKind, LucideIcon> = {
   Visit: Store,
   Call: PhoneCall,
   WhatsApp: MessageCircle,
@@ -43,8 +43,16 @@ export const KIND_ICONS: Record<InteractionKind, LucideIcon> = {
 
 type DayGroup = { label: string; entries: Interaction[] };
 
+/** "The visit from today at 4:05 pm is removed from the timeline." */
+function describeEntry(entry: Interaction): string {
+  const day = dayGroupLabel(entry.at);
+  const when = day === "Today" || day === "Yesterday" ? day.toLowerCase() : day;
+  const kind = entry.kind === "WhatsApp" ? "WhatsApp entry" : entry.kind.toLowerCase();
+  return `The ${kind} from ${when} at ${timeLabel(entry.at)} is removed from the timeline.`;
+}
+
 /** Newest first, then grouped by local day ("Today", "Yesterday", "Sun 6 Dec"). */
-export function groupByDay(interactions: Interaction[], now: Date = new Date()): DayGroup[] {
+function groupByDay(interactions: Interaction[], now: Date = new Date()): DayGroup[] {
   const sorted = [...interactions].sort((a, b) => {
     const diff = new Date(b.at).getTime() - new Date(a.at).getTime();
     return diff !== 0 ? diff : b.id - a.id;
@@ -200,11 +208,7 @@ export function Timeline({
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDelete
-                ? `The ${pendingDelete.kind.toLowerCase() === "whatsapp" ? "WhatsApp" : pendingDelete.kind.toLowerCase()} entry from ${dayGroupLabel(pendingDelete.at).toLowerCase() === "today" ? "today" : dayGroupLabel(pendingDelete.at).toLowerCase() === "yesterday" ? "yesterday" : dayGroupLabel(pendingDelete.at)} at ${timeLabel(pendingDelete.at)} is removed from the timeline.`
-                : ""}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{pendingDelete ? describeEntry(pendingDelete) : ""}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>

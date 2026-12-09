@@ -4,7 +4,7 @@ import { ContactsPage } from "@/components/contacts/contacts-page";
 import { QuickAddDialog } from "@/components/contacts/quick-add-dialog";
 import { RecordPage } from "@/components/contacts/record-page";
 import { FollowUpsPage } from "@/components/followups/followups-page";
-import { SidePanel } from "@/components/layout/side-panel";
+import { isEditable, overlayOpen, SidePanel } from "@/components/layout/side-panel";
 import { Sidebar } from "@/components/layout/sidebar";
 import { FirstRun } from "@/components/settings/first-run";
 import { SettingsPage } from "@/components/settings/settings-page";
@@ -13,12 +13,26 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppProvider, useApp, type View } from "@/lib/app-state";
 
+/**
+ * Toasts per design.md 5.13: the shared Toaster already sits bottom right with
+ * the snack bar colours, radius 8px and 5 seconds. Here: 12px padding and Undo
+ * (or any action) as a tertiary button inside the toast.
+ */
+const TOAST_OPTIONS = {
+  classNames: {
+    toast: "cn-toast",
+    actionButton:
+      "bg-transparent! text-text-secondary! text-base! font-medium! hover:bg-accent! hover:text-foreground! focus-visible:ring-2! focus-visible:ring-ring!",
+  },
+  style: { padding: "12px" },
+};
+
 export default function App() {
   return (
     <AppProvider>
       <TooltipProvider delayDuration={400}>
         <Shell />
-        <Toaster />
+        <Toaster toastOptions={TOAST_OPTIONS} />
       </TooltipProvider>
     </AppProvider>
   );
@@ -36,8 +50,8 @@ function Shell() {
   return (
     <div className="flex h-full bg-shell text-foreground">
       <Sidebar />
-      <div className="flex min-w-0 flex-1 overflow-hidden border-l border-border bg-background shadow-(--shadow-sidebar)">
-        <main className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 overflow-hidden border-l border-border bg-background shadow-(--shadow-sidebar)">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           {recordId !== null ? <RecordPage contactId={recordId} /> : <Page view={view} />}
         </main>
         {recordId === null && <SidePanel />}
@@ -60,28 +74,27 @@ function Page({ view }: { view: View }) {
   }
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
-}
-
-/** Ctrl+K or "/" opens search; Ctrl+N opens quick add (design.md section 7). */
+/**
+ * Global keys (design.md section 7): Ctrl+K, or "/" when not typing in a field,
+ * opens search; Ctrl+N opens quick add. Nothing fires while a dialog or menu is
+ * open. Esc is handled by the dialog or menu first, then by SidePanel.
+ */
 function useGlobalShortcuts(enabled: boolean) {
   const { openSearch, openQuickAdd } = useApp();
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.repeat) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        openSearch();
-      } else if (mod && e.key.toLowerCase() === "n") {
-        e.preventDefault();
-        openQuickAdd();
-      } else if (e.key === "/" && !mod && !e.altKey && !isTyping(e.target)) {
-        e.preventDefault();
-        openSearch();
-      }
+      const key = e.key.toLowerCase();
+      const search = (mod && !e.shiftKey && !e.altKey && key === "k") || (!mod && !e.altKey && e.key === "/" && !isEditable(e.target));
+      const quickAdd = mod && !e.shiftKey && !e.altKey && key === "n";
+      if (!search && !quickAdd) return;
+      // Always keep Ctrl+N away from the webview, which would open a new window.
+      e.preventDefault();
+      if (overlayOpen()) return;
+      if (search) openSearch();
+      else openQuickAdd();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

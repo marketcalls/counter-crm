@@ -119,7 +119,7 @@ export function TodayPage() {
               <Kpi label={`Total ${many}`} value={data.counts.contacts} onClick={() => setView("contacts")} />
             </div>
 
-            <div className="mt-6 grid items-start gap-6 @min-[700px]:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="mt-6 grid items-start gap-6 @min-[720px]:grid-cols-[minmax(0,1fr)_320px]">
               <FollowUpsColumn data={data} onChange={refresh} onViewAll={() => setView("followups")} />
 
               <div className="flex min-w-0 flex-col gap-6">
