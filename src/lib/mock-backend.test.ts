@@ -156,22 +156,22 @@ describe("validation and cleaning", () => {
     expect((await rejection(setTaskDone(999, true))).code).toBe("NOT_FOUND");
   });
 
-  it("accepts due dates in years 0 to 99, as db::parse_ymd and isValidYmd do", async () => {
+  it("accepts due dates from 1900-01-01 to 2999-12-31 only, as db.rs does", async () => {
     const c = await createContact(input("Meera Iyer"));
-    for (const due of ["0026-12-12", "0000-02-29", "0099-12-31", "0001-01-01"]) {
+    for (const due of ["0026-12-12", "0000-02-29", "0099-12-31", "1899-12-31", "3000-01-01"]) {
+      // A real calendar date, but outside the range the backends accept.
       expect(isValidYmd(due)).toBe(true);
+      expect(await rejection(addTask(c.id, "Call", due))).toEqual({
+        code: "VALIDATION",
+        message: "Due date is invalid",
+      });
+    }
+    for (const due of ["1900-01-01", "2999-12-31"]) {
       const task = await addTask(c.id, "Call", ` ${due} `);
       expect(task.dueDate).toBe(due);
     }
-    // A year-26 date sorts before any year-2026 date, as the TEXT column does in SQLite.
     await addTask(c.id, "Visit", TODAY);
-    expect((await listTasks("open")).map((t) => t.dueDate)).toEqual([
-      "0000-02-29",
-      "0001-01-01",
-      "0026-12-12",
-      "0099-12-31",
-      TODAY,
-    ]);
+    expect((await listTasks("open")).map((t) => t.dueDate)).toEqual(["1900-01-01", TODAY, "2999-12-31"]);
   });
 
   it("saves settings with a trimmed name of at most 60 characters", async () => {
@@ -257,6 +257,30 @@ describe("ordering", () => {
     // A digits-only query matches field text and phone digits alike.
     expect(await listContacts({ query: "4" })).toHaveLength(2);
     expect((await listContacts({ query: "+91 94440" }))[0].name).toBe("Lata Joshi");
+  });
+
+  it("ignores leading zeros of the query digits, as db.rs does", async () => {
+    const meera = await createContact(input("Meera Iyer", "098450 11223"));
+    const ravi = await createContact(input("Ravi Kumar", "080-2345"));
+    const shah = await createContact(input("Neha Shah", "+44 20 7946 0958"));
+    expect(meera.phone).toBe("919845011223");
+
+    // Typed with the trunk 0, the number is found at every step from "0984" on.
+    const typed = "098450 11223";
+    for (let end = 4; end <= typed.length; end++) {
+      const q = typed.slice(0, end);
+      expect((await listContacts({ query: q })).map((r) => r.id), q).toEqual([meera.id]);
+    }
+    expect((await listContacts({ query: "0984" })).map((r) => r.id)).toEqual([meera.id]);
+    expect((await listContacts({ query: "098450 11223" })).map((r) => r.id)).toEqual([meera.id]);
+    // A short landline saved with its 0 is still found as typed.
+    expect((await listContacts({ query: "0802" })).map((r) => r.id)).toEqual([ravi.id]);
+    // The international 00 prefix works the same way as +.
+    expect((await listContacts({ query: "00 44 20 7946" })).map((r) => r.id)).toEqual([shah.id]);
+    // A query of only zeros keeps them.
+    expect(await listContacts({ query: "000" })).toHaveLength(0);
+    // The search panel uses the same rule.
+    expect((await search("0984501")).contacts.map((r) => r.id)).toEqual([meera.id]);
   });
 
   it("lists interactions newest first and tasks open by due date, then done by done time", async () => {

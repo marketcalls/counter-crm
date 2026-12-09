@@ -162,7 +162,6 @@ export function Timeline({
                 key={k}
                 value={k}
                 aria-label={k}
-                className="data-[state=on]:bg-accent-tint data-[state=on]:text-accent-text data-[state=on]:shadow-none"
               >
                 <Icon strokeWidth={1.6} aria-hidden />
                 {k}

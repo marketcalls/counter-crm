@@ -521,21 +521,23 @@ function deleteInteraction(id: number): null {
   return null;
 }
 
+/** Earliest and latest due dates, the same range as db.rs and the follow-up add row. */
+const DUE_MIN = "1900-01-01";
+const DUE_MAX = "2999-12-31";
+
 /**
  * Checks the title, then the date, then the contact, in the same order as db.rs.
- * The date uses the frontend's own rule (format.ts isValidYmd, pure calendar
- * arithmetic with no Date object), so the Add button and this check always
- * agree. Like db::parse_ymd it takes any real date with a four-digit year,
- * "0026-12-12" included; a Date-based check would turn years 0 to 99 into
- * 1900 to 1999 and refuse them. A year limit added in Rust belongs in
- * isValidYmd too.
+ * The date must be a real calendar date (format.ts isValidYmd, pure calendar
+ * arithmetic with no Date object) from 1900-01-01 to 2999-12-31, as
+ * db::parse_due_date requires. A year typed as two digits ("0026-12-12") is
+ * refused. Four-digit YYYY-MM-DD strings compare correctly as text.
  */
 function addTask(contactId: number, title: string, dueDate: string): Task {
   const data = state();
   const cleanTitle = title.trim();
   if (!cleanTitle) fail("VALIDATION", "Title is required");
   const due = dueDate.trim();
-  if (!isValidYmd(due)) fail("VALIDATION", "Due date is invalid");
+  if (!isValidYmd(due) || due < DUE_MIN || due > DUE_MAX) fail("VALIDATION", "Due date is invalid");
   findContact(data, contactId);
   const task: StoredTask = {
     id: nextId(data.tasks),

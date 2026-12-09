@@ -215,15 +215,15 @@ object passed to `mockInvoke` is exactly the one passed to `invoke` (table below
 | `getDbPath()` | `get_db_path` | none | `string` | none |
 
 Behaviour both backends (Rust and mock) must share:
-- `list_contacts`: `query` (trimmed) matches name, tags and field values (not field keys), case-insensitive substring, and phone digits. For the phone, compare against the digits of the query, but only when the query has digits and no letters (a query of `11223` or `98450 11` matches `919845011223`; `Flat 4B` does not match every phone with a 4). `tag` keeps contacts having that tag (case-insensitive exact). `null` or `""` means no filter. Sort: one merged ordering by `COALESCE(lastActivityAt, createdAt)` descending, ties by id descending (a contact with no activity is placed by its created time).
+- `list_contacts`: `query` (trimmed) matches name, tags and field values (not field keys), case-insensitive substring, and phone digits. For the phone, compare against the digits of the query, but only when the query has digits and no letters (a query of `11223` or `98450 11` matches `919845011223`; `Flat 4B` does not match every phone with a 4). Leading zeros of the query digits are ignored, so `098450 11223` and `0984` match `919845011223`; a query of only zeros keeps them. `tag` keeps contacts having that tag (case-insensitive exact). `null` or `""` means no filter. Sort: one merged ordering by `COALESCE(lastActivityAt, createdAt)` descending, ties by id descending (a contact with no activity is placed by its created time).
 - `create_contact` and `update_contact`: trim name (required, VALIDATION `Name is required`); normalise phone (prd.md F4); tags: trim each, split any tag that contains a comma, drop empties, remove case-insensitive duplicates (the first spelling wins; same as `splitTags`); trim pinned note; trim field keys and values and drop empty ones. Duplicate phone (another contact, non-empty) fails with DUPLICATE_PHONE; a contact's own number is not a duplicate on update. `update_contact` replaces the whole `fields` map, keeps `createdAt` and fails with NOT_FOUND for a missing contact, so the UI sends `{ ...contact.fields, ...visibleEdits }` to keep values of fields the current preset hides (prd.md F1).
 - `add_interaction`: `note` is trimmed and may be empty; `at` is now (local, RFC 3339).
-- `add_task`: title trimmed, required (`Title is required`); `dueDate` must be a real calendar date written as `YYYY-MM-DD` (VALIDATION `Due date is invalid`). Checked in that order, then the contact (NOT_FOUND).
+- `add_task`: title trimmed, required (`Title is required`); `dueDate` must be a real calendar date written as `YYYY-MM-DD` from `1900-01-01` to `2999-12-31` inclusive (VALIDATION `Due date is invalid`), so a year typed as two digits (`0026`) is refused. The follow-up add row uses the same range. Checked in that order, then the contact (NOT_FOUND).
 - `set_task_done`: done sets `doneAt` to now, but a task that is already done keeps its existing `doneAt`; false sets it to null. Returns the updated task.
 - `list_tasks`: open by `dueDate` ascending then id; done by `doneAt` descending.
 - `ContactDetail.tasks`: open first by `dueDate`, then done by `doneAt` descending. `interactions`: `at` descending, ties by id descending.
 - `search`: same matching as `list_contacts` for contacts (max 8, same sort); tasks whose title matches, open and done, open first (max 8). Empty query returns empty lists.
-- `export_contacts_csv`: UTF-8 with BOM; columns `Name, Phone, Tags, Pinned note, {each field label}, Created, Last activity`; rows in the contacts table order; phone written as the app shows it (`+91 98450 11223`, other numbers `+` and the digits); tags joined with `, `; Created and Last activity written as `YYYY-MM-DD HH:MM` (local) so Excel reads them as dates. An empty path fails with IO `No file was chosen`. The mock returns the contact count without writing a file.
+- `export_contacts_csv`: UTF-8 with BOM; columns `Name, Phone, Tags, Pinned note, {each field label}, Created, Last activity`; rows in the contacts table order; phone written as the app shows it (`+91 98450 11223`, other numbers `+` and the digits), but numbers that are not in the spaced Indian form are wrapped as `="+14155550100"` so Excel keeps them as text; tags joined with `, `; Created and Last activity written as `YYYY-MM-DD HH:MM` (local) so Excel reads them as dates. An empty path fails with IO `No file was chosen`. The mock returns the contact count without writing a file.
 - Timestamps are stamped with whole seconds (`2026-12-09T16:05:07+05:30`), so stored times sort as text.
 
 ### 5.5 Desktop helpers (browser-safe)
@@ -289,7 +289,10 @@ dialog, and log (debug builds only). `db::open` creates the folder, sets
 `PRAGMA user_version` (migration 1 is the prd.md section 8 schema; migration 2
 adds `CREATE INDEX tasks_contact ON tasks(contact_id, done_at, due_date)` for the
 per-contact next follow-up, open count and delete cascade; `user_version` is now
-2). No shapes change.
+2). No shapes change. At startup the main window takes the saved theme: Light or
+Dark sets the native title bar, and the window background is the shell colour
+(`#f9f9f9` light, `#191919` dark; `tauri.conf.json` starts it at `#f9f9f9`), so a
+dark start does not flash white.
 
 ### 6.3 Models (`models.rs`)
 
@@ -313,7 +316,8 @@ Serialises to `{ code, message }`, plus `existingId` and `existingName` for
 
 ### 6.5 Capabilities
 
-`core:default`, `dialog:default`, `dialog:allow-save`,
+`core:default`, `core:window:allow-set-theme` (the frontend's `applyTheme` sets the
+native title bar to Light or Dark), `dialog:default`, `dialog:allow-save`,
 `opener:allow-reveal-item-in-dir`, and `opener:allow-open-url` scoped to `https://wa.me/*`.
 `opener:default` is deliberately not granted: it includes `allow-default-urls`
 (any `http`, `https`, `mailto` and `tel` URL), which would defeat the wa.me scope.

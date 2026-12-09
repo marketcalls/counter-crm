@@ -13,7 +13,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
-use chrono::{DateTime, Duration, NaiveDate};
+use chrono::{DateTime, Datelike, Duration, NaiveDate};
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
 use crate::error::{AppError, AppResult};
@@ -585,12 +585,19 @@ fn parse_ymd(text: &str) -> Option<NaiveDate> {
     (ymd(date) == text).then_some(date)
 }
 
+/// A follow-up due date: strict `YYYY-MM-DD` from 1900-01-01 to 2999-12-31
+/// inclusive, the same range as the follow-up add row and the mock. A year
+/// typed as two digits (`0026-12-12`) is refused.
+fn parse_due_date(text: &str) -> Option<NaiveDate> {
+    parse_ymd(text).filter(|d| (1900..=2999).contains(&d.year()))
+}
+
 pub fn add_task(conn: &Connection, contact_id: i64, title: &str, due_date: &str) -> AppResult<Task> {
     let title = title.trim();
     if title.is_empty() {
         return Err(AppError::Validation("Title is required".into()));
     }
-    let due = parse_ymd(due_date.trim())
+    let due = parse_due_date(due_date.trim())
         .ok_or_else(|| AppError::Validation("Due date is invalid".into()))?;
     ensure_contact_exists(conn, contact_id)?;
     conn.execute(
@@ -1150,6 +1157,18 @@ mod tests {
                 matches!(err, Err(AppError::Validation(ref m)) if m == "Due date is invalid"),
                 "{bad} should be refused"
             );
+        }
+        // Real calendar dates outside 1900-01-01 to 2999-12-31 are refused too,
+        // so a year typed as two digits is never stored.
+        for bad in ["0026-12-12", "0000-02-29", "1899-12-31", "3000-01-01"] {
+            let err = add_task(&conn, c.id, "Call", bad);
+            assert!(
+                matches!(err, Err(AppError::Validation(ref m)) if m == "Due date is invalid"),
+                "{bad} should be refused"
+            );
+        }
+        for edge in ["1900-01-01", "2999-12-31"] {
+            assert_eq!(add_task(&conn, c.id, "Call", edge).unwrap().due_date, edge);
         }
         assert!(matches!(add_task(&conn, 999, "Call", "2026-12-10"), Err(AppError::NotFound(_))));
     }
