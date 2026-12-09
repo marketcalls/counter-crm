@@ -11,9 +11,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /** Primary: one per screen (Create, Save). */
+        /**
+         * Primary: one per screen (Create, Save). Disabled drops the indigo
+         * fill so it reads as inert: bg-tertiary, a border-medium outline and
+         * the base text-extra-light (design.md 5.1).
+         */
         default:
-          "bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-primary/50 disabled:text-primary-foreground/80",
+          "bg-primary text-primary-foreground hover:bg-primary-hover disabled:border-border disabled:bg-secondary",
         /** Secondary: Cancel, Export, WhatsApp. */
         outline:
           "border-border bg-hover text-text-secondary hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",

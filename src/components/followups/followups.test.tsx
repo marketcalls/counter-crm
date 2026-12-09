@@ -201,6 +201,29 @@ describe("ContactFollowUps", () => {
     expect(screen.getByLabelText("Due date")).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("does not add a date with a two-digit year or outside 1900 to 2999", async () => {
+    renderWithApp(<ContactFollowUps contactId={42} tasks={[]} onChange={vi.fn()} />);
+    const due = screen.getByLabelText("Due date");
+    expect(due).toHaveAttribute("min", "1900-01-01");
+    expect(due).toHaveAttribute("max", "2999-12-31");
+    const title = screen.getByLabelText("Follow-up title");
+    await userEvent.type(title, "Call");
+
+    for (const value of ["0026-12-12", "1899-12-31", "3000-01-01"]) {
+      fireEvent.change(due, { target: { value } });
+      expect(due).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+      await userEvent.type(title, "{Enter}");
+    }
+    expect(addTask).not.toHaveBeenCalled();
+
+    for (const value of ["1900-01-01", "2999-12-31"]) {
+      fireEvent.change(due, { target: { value } });
+      expect(due).not.toHaveAttribute("aria-invalid");
+      expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+    }
+  });
+
   it("shows the error and keeps the title when adding fails", async () => {
     addTask.mockRejectedValue({ code: "VALIDATION", message: "Title is required" });
     renderWithApp(<ContactFollowUps contactId={42} tasks={[]} onChange={vi.fn()} />);
@@ -288,11 +311,22 @@ describe("FollowUpsPage", () => {
     expect(await screen.findByText("Nothing done yet")).toBeInTheDocument();
   });
 
+  it("centres the empty states in the content area", async () => {
+    listTasks.mockResolvedValue([]);
+    renderWithApp(<FollowUpsPage />);
+    const open = (await screen.findByText("No open follow-ups")).closest("[data-slot='empty-state']");
+    expect(open).toHaveClass("h-full", "justify-center");
+    await userEvent.click(screen.getByRole("radio", { name: "Done" }));
+    const done = (await screen.findByText("Nothing done yet")).closest("[data-slot='empty-state']");
+    expect(done).toHaveClass("h-full", "justify-center");
+  });
+
   it("offers a retry when loading fails", async () => {
     listTasks.mockRejectedValueOnce({ code: "DB", message: "Database is locked" });
     listTasks.mockResolvedValue([makeTask(1, "Back again", today)]);
     renderWithApp(<FollowUpsPage />);
     expect(await screen.findByText("Could not load follow-ups")).toBeInTheDocument();
+    expect(screen.getByText("Could not load follow-ups").closest("[data-slot='empty-state']")).toHaveClass("h-full");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Back again")).toBeInTheDocument();
   });

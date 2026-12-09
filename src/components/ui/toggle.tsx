@@ -9,7 +9,10 @@ const toggleVariants = cva(
     variants: {
       variant: {
         default: "bg-transparent",
-        outline: "border border-border bg-transparent hover:bg-hover data-[state=on]:bg-background data-[state=on]:shadow-(--shadow-light)",
+        // Segmented controls: the selected segment is marked with indigo
+        // (design.md principle 3), the same tint used for selected rows.
+        outline:
+          "border border-border bg-transparent hover:bg-hover aria-pressed:bg-accent-tint aria-pressed:text-accent-text data-[state=on]:bg-accent-tint data-[state=on]:text-accent-text data-[state=on]:shadow-none",
       },
       size: {
         default:

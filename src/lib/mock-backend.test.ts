@@ -20,6 +20,7 @@ import {
   type AppError,
   type ContactInput,
 } from "./api";
+import { isValidYmd } from "./format";
 import { MOCK_STORAGE_KEY, mockInvoke, normalizePhone, reloadMock, resetMock, type MockDb } from "./mock-backend";
 import { PRESETS } from "./presets";
 import { addDaysYmd, buildSeed, localYmd } from "./seed";
@@ -141,6 +142,9 @@ describe("validation and cleaning", () => {
     expect(await rejection(addTask(c.id, "  ", TODAY))).toEqual({ code: "VALIDATION", message: "Title is required" });
     expect((await rejection(addTask(c.id, "Call", "2026-02-30"))).message).toBe("Due date is invalid");
     expect((await rejection(addTask(c.id, "Call", "9 Dec"))).code).toBe("VALIDATION");
+    expect((await rejection(addTask(c.id, "Call", "2026-12-9"))).code).toBe("VALIDATION");
+    expect((await rejection(addTask(c.id, "Call", "26-12-12"))).code).toBe("VALIDATION");
+    expect((await rejection(addTask(c.id, "Call", "0026-02-29"))).code).toBe("VALIDATION");
     expect((await rejection(addTask(999, "Call", TODAY))).code).toBe("NOT_FOUND");
     // Like db.rs, the title and date are checked before the contact.
     expect((await rejection(addTask(999, " ", TODAY))).code).toBe("VALIDATION");
@@ -150,6 +154,24 @@ describe("validation and cleaning", () => {
     expect((await rejection(deleteContact(999))).code).toBe("NOT_FOUND");
     expect((await rejection(deleteInteraction(999))).code).toBe("NOT_FOUND");
     expect((await rejection(setTaskDone(999, true))).code).toBe("NOT_FOUND");
+  });
+
+  it("accepts due dates in years 0 to 99, as db::parse_ymd and isValidYmd do", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    for (const due of ["0026-12-12", "0000-02-29", "0099-12-31", "0001-01-01"]) {
+      expect(isValidYmd(due)).toBe(true);
+      const task = await addTask(c.id, "Call", ` ${due} `);
+      expect(task.dueDate).toBe(due);
+    }
+    // A year-26 date sorts before any year-2026 date, as the TEXT column does in SQLite.
+    await addTask(c.id, "Visit", TODAY);
+    expect((await listTasks("open")).map((t) => t.dueDate)).toEqual([
+      "0000-02-29",
+      "0001-01-01",
+      "0026-12-12",
+      "0099-12-31",
+      TODAY,
+    ]);
   });
 
   it("saves settings with a trimmed name of at most 60 characters", async () => {

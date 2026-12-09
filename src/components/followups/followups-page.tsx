@@ -111,31 +111,39 @@ export function FollowUpsPage() {
           ) : undefined
         }
       />
+      {/* Empty and error states fill the scroll area so they sit centred in it (design.md 5.14). */}
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-[960px] px-6 py-4">
-          {current?.error ? (
+        {current?.error ? (
+          <EmptyState
+            className="h-full"
+            icon={CircleAlert}
+            title="Could not load follow-ups"
+            description={current.error}
+            action={
+              <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </Button>
+            }
+          />
+        ) : current && groups.length === 0 ? (
+          status === "open" ? (
             <EmptyState
-              icon={CircleAlert}
-              title="Could not load follow-ups"
-              description={current.error}
-              action={
-                <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-                  Try again
-                </Button>
-              }
+              className="h-full"
+              icon={SquareCheck}
+              title="No open follow-ups"
+              description={`Add one from a ${one}'s panel.`}
             />
-          ) : current && groups.length === 0 ? (
-            status === "open" ? (
-              <EmptyState
-                icon={SquareCheck}
-                title="No open follow-ups"
-                description={`Add one from a ${one}'s panel.`}
-              />
-            ) : (
-              <EmptyState icon={SquareCheck} title="Nothing done yet" description="Ticked follow-ups show up here." />
-            )
           ) : (
-            groups.map((group) => (
+            <EmptyState
+              className="h-full"
+              icon={SquareCheck}
+              title="Nothing done yet"
+              description="Ticked follow-ups show up here."
+            />
+          )
+        ) : groups.length > 0 ? (
+          <div className="mx-auto w-full max-w-[960px] px-6 py-4">
+            {groups.map((group) => (
               <section key={group.key} aria-label={group.label} className="mb-4 last:mb-0">
                 <GroupLabel label={group.label} count={group.tasks.length} />
                 <div className="divide-y divide-border-light">
@@ -144,9 +152,9 @@ export function FollowUpsPage() {
                   ))}
                 </div>
               </section>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );

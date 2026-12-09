@@ -30,6 +30,19 @@ type DuePick = { kind: "offset"; days: number } | { kind: "date"; date: string }
 
 const DEFAULT_PICK: DuePick = { kind: "offset", days: 1 };
 
+/**
+ * Earliest and latest due dates the add row accepts. A year typed as two digits
+ * ("26") reaches the date input as year 0026, which this range turns away.
+ * YYYY-MM-DD strings with four-digit years compare correctly as text.
+ */
+const DUE_MIN = "1900-01-01";
+const DUE_MAX = "2999-12-31";
+
+/** A real calendar date inside DUE_MIN to DUE_MAX. */
+function isDueInRange(ymd: string): boolean {
+  return isValidYmd(ymd) && ymd >= DUE_MIN && ymd <= DUE_MAX;
+}
+
 /** Open first by due date, then done with the latest first (the backend order, kept if it changes). */
 function splitTasks(tasks: Task[]): { open: Task[]; done: Task[] } {
   const open = tasks
@@ -65,7 +78,7 @@ export function ContactFollowUps({
   const [saving, setSaving] = useState(false);
 
   const dueDate = pick.kind === "offset" ? addDays(today, pick.days) : pick.date;
-  const dueValid = isValidYmd(dueDate);
+  const dueValid = isDueInRange(dueDate);
   const offset = dueValid ? daysBetween(today, dueDate) : Number.NaN;
   const choice = DUE_CHOICES.find((c) => c.days === offset)?.value ?? "";
   const canAdd = title.trim() !== "" && dueValid && !saving;
@@ -96,6 +109,7 @@ export function ContactFollowUps({
     <div data-slot="contact-followups" className="flex flex-col gap-3">
       <form
         aria-label="Add a follow-up"
+        noValidate
         className="flex flex-col gap-2 rounded-sm border border-border bg-muted p-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -117,8 +131,10 @@ export function ContactFollowUps({
             type="date"
             className="h-7 w-[132px] shrink-0 text-sm tabular-nums"
             aria-label="Due date"
-            title={dueValid ? `Due ${longDate(dueDate)}` : "Pick a due date"}
+            title={dueValid ? `Due ${longDate(dueDate)}` : "Pick a due date between 1900 and 2999"}
             aria-invalid={dueValid ? undefined : true}
+            min={DUE_MIN}
+            max={DUE_MAX}
             value={dueDate}
             onChange={(e) => setPick({ kind: "date", date: e.target.value })}
           />

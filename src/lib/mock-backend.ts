@@ -46,7 +46,7 @@ import type {
   ThemeChoice,
   Today,
 } from "./api";
-import { normalizePhone } from "./format";
+import { isValidYmd, normalizePhone } from "./format";
 import { addDaysYmd, buildSeed, localRfc3339, localYmd } from "./seed";
 
 // ---- State -------------------------------------------------------------------------
@@ -251,15 +251,6 @@ function now(): string {
 
 function todayYmd(): string {
   return localYmd(new Date());
-}
-
-/** True for a real calendar date written as YYYY-MM-DD. */
-function isYmd(text: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (!match) return false;
-  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
 /**
@@ -521,13 +512,21 @@ function deleteInteraction(id: number): null {
   return null;
 }
 
-/** Checks the title, then the date, then the contact, in the same order as db.rs. */
+/**
+ * Checks the title, then the date, then the contact, in the same order as db.rs.
+ * The date uses the frontend's own rule (format.ts isValidYmd, pure calendar
+ * arithmetic with no Date object), so the Add button and this check always
+ * agree. Like db::parse_ymd it takes any real date with a four-digit year,
+ * "0026-12-12" included; a Date-based check would turn years 0 to 99 into
+ * 1900 to 1999 and refuse them. A year limit added in Rust belongs in
+ * isValidYmd too.
+ */
 function addTask(contactId: number, title: string, dueDate: string): Task {
   const data = state();
   const cleanTitle = title.trim();
   if (!cleanTitle) fail("VALIDATION", "Title is required");
   const due = dueDate.trim();
-  if (!isYmd(due)) fail("VALIDATION", "Due date is invalid");
+  if (!isValidYmd(due)) fail("VALIDATION", "Due date is invalid");
   findContact(data, contactId);
   const task: StoredTask = {
     id: nextId(data.tasks),
