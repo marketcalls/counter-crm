@@ -1,5 +1,242 @@
 {
   "preset": "other",
   "businessName": "Kaveri Print Works",
-  "contacts": []
+  "contacts": [
+    {
+      "name": "Arvind Iyer",
+      "phone": "98805 21406",
+      "tags": ["VIP"],
+      "pinnedNote": "His QC team signs off every proof before we print. 30 days credit.",
+      "fields": { "company": "Sriranga Ayurvedics", "city": "Srirangapatna" },
+      "createdDaysAgo": 390,
+      "createdTime": "10:30",
+      "interactions": [
+        { "kind": "Visit", "note": "Brought new carton designs for hair oil and pain balm. 30,000 cartons. Proofs to go to his QC team.", "daysAgo": 33, "time": "11:00" },
+        { "kind": "Call", "note": "Cartons reached his factory. Bill for Rs 1,26,000 sent, due in 30 days.", "daysAgo": 21, "time": "10:15" },
+        { "kind": "WhatsApp", "note": "Sent photo of the new green shade for the hair oil carton. He wants a printed sample before saying yes.", "daysAgo": 6, "time": "10:30" }
+      ],
+      "tasks": [
+        { "title": "Follow up on payment of Rs 1,26,000", "dueInDays": 9, "createdDaysAgo": 21 },
+        { "title": "Send printed sample of hair oil carton", "dueInDays": 3, "createdDaysAgo": 6 }
+      ]
+    },
+    {
+      "name": "Ramesh Gowda",
+      "phone": "98451 27730",
+      "tags": ["VIP", "Regular"],
+      "pinnedNote": "Gold foil on every lid. Never change the red shade without asking him.",
+      "fields": { "company": "Sri Chamundi Sweets", "city": "Mysuru" },
+      "createdDaysAgo": 365,
+      "createdTime": "11:20",
+      "interactions": [
+        { "kind": "Visit", "note": "Came in to check the proof for 5,000 half kg boxes. Asked for the red a shade brighter, then approved.", "daysAgo": 37, "time": "16:15" },
+        { "kind": "Call", "note": "Wedding order: 3,000 boxes in the 1 kg size, same artwork. Needs them in 10 days.", "daysAgo": 0, "time": "10:05" }
+      ],
+      "tasks": [
+        { "title": "Send proof for 1 kg sweet box", "dueInDays": 0, "createdDaysAgo": 0 }
+      ]
+    },
+    {
+      "name": "Ganesh Shetty",
+      "phone": "09844152076",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": { "company": "Hotel Mallige Residency", "city": "Mysuru" },
+      "createdDaysAgo": 330,
+      "createdTime": "12:30",
+      "interactions": [
+        { "kind": "Visit", "note": "Collected 40 bill books and 200 laminated menu cards with new prices. Paid in full. Bill books last him about 4 months.", "daysAgo": 98, "time": "15:20" }
+      ],
+      "tasks": [
+        { "title": "Ask about reprint of bill books", "dueInDays": 12, "createdDaysAgo": 98 }
+      ]
+    },
+    {
+      "name": "Dinesh Bhandari",
+      "phone": "9845063318",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": { "company": "Bhandari Silks", "city": "Mysuru" },
+      "createdDaysAgo": 300,
+      "createdTime": "17:10",
+      "interactions": [
+        { "kind": "Visit", "note": "Ordered 2,000 printed carry bags and 500 saree boxes with gold logo. Rs 10,000 advance paid.", "daysAgo": 22, "time": "17:30" },
+        { "kind": "Visit", "note": "Delivered bags and boxes to his shop. Balance Rs 42,000, he will pay within a week.", "daysAgo": 2, "time": "16:00" }
+      ],
+      "tasks": [
+        { "title": "Deliver carry bags and saree boxes", "dueInDays": -2, "createdDaysAgo": 22, "doneDaysAgo": 2 },
+        { "title": "Collect balance of Rs 42,000", "dueInDays": 5, "createdDaysAgo": 2 }
+      ]
+    },
+    {
+      "name": "Kavitha Subramanian",
+      "phone": "09886042517",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": { "company": "Vasantham Masala", "city": "Mysuru" },
+      "createdDaysAgo": 290,
+      "createdTime": "15:00",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "Approved artwork for the new 100 g sambar powder pouch after fixing the FSSAI number. 10,000 pouches.", "daysAgo": 29, "time": "17:25" },
+        { "kind": "Visit", "note": "Delivered 10,000 pouches. Bill for Rs 18,400 given, she will pay in 12 days.", "daysAgo": 16, "time": "12:00" },
+        { "kind": "Call", "note": "Reminded her about the Rs 18,400. Says she will pay once her distributor clears his dues.", "daysAgo": 2, "time": "18:10" }
+      ],
+      "tasks": [
+        { "title": "Follow up on payment of Rs 18,400", "dueInDays": -4, "createdDaysAgo": 16 }
+      ]
+    },
+    {
+      "name": "Harpreet Singh Sandhu",
+      "phone": "07760319482",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": { "company": "Sandhu Roadlines", "city": "Mysuru" },
+      "createdDaysAgo": 280,
+      "createdTime": "10:45",
+      "interactions": [
+        { "kind": "Visit", "note": "Collected 50 LR books in triplicate, numbered 4001 to 9000. Usually reorders every 2 months.", "daysAgo": 64, "time": "17:50" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Rohit Deshpande",
+      "phone": "9822047153",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": { "company": "Sahyadri Agro Foods", "city": "Pune" },
+      "createdDaysAgo": 260,
+      "createdTime": "14:15",
+      "interactions": [
+        { "kind": "Call", "note": "Got our number from Kavitha Subramanian. Wants 20,000 waterproof labels for jam jars, sent by courier.", "daysAgo": 260, "time": "14:30" },
+        { "kind": "Call", "note": "Asked for a reprint rate on the strawberry jam labels. Will confirm after the season.", "daysAgo": 175, "time": "12:05" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Sameer Pasha",
+      "phone": "+971 55 204 7318",
+      "tags": ["VIP"],
+      "pinnedNote": "In Dubai most months. WhatsApp only, after 11 am our time.",
+      "fields": { "company": "Noor Agarbathi Works", "city": "Mysuru" },
+      "createdDaysAgo": 240,
+      "createdTime": "13:00",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "Wants a rate for 40,000 export boxes for the 20 stick pack. Matte finish.", "daysAgo": 12, "time": "11:30" },
+        { "kind": "WhatsApp", "note": "Rate agreed at Rs 3.10 a box. Sent the proof with Arabic text on the back panel. Seen, no reply yet.", "daysAgo": 3, "time": "12:45" }
+      ],
+      "tasks": [
+        { "title": "Send quote for 40,000 export boxes", "dueInDays": -11, "createdDaysAgo": 12, "doneDaysAgo": 11 },
+        { "title": "Get approval on export box proof", "dueInDays": 1, "createdDaysAgo": 3 }
+      ]
+    },
+    {
+      "name": "Pooja Menon",
+      "phone": "+91 94471-80265",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": { "company": "Mangalya Wedding Planners", "city": "Bengaluru" },
+      "createdDaysAgo": 200,
+      "createdTime": "16:00",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "Sent wedding card proof for her client. Couple wants names in Malayalam and English.", "daysAgo": 26, "time": "14:20" },
+        { "kind": "Visit", "note": "Collected 600 wedding cards and paid Rs 26,500 on UPI. Says two more weddings are coming our way.", "daysAgo": 19, "time": "12:40" }
+      ],
+      "tasks": [
+        { "title": "Send revised proof with Malayalam names", "dueInDays": -24, "createdDaysAgo": 26, "doneDaysAgo": 24 }
+      ]
+    },
+    {
+      "name": "Nandini Rao",
+      "phone": "",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": { "company": "Prerana PU College", "city": "Nanjangud" },
+      "createdDaysAgo": 160,
+      "createdTime": "11:15",
+      "interactions": [
+        { "kind": "Visit", "note": "Ordered 3,000 prospectus booklets for the college. Did not share her mobile, prefers to come in person.", "daysAgo": 160, "time": "11:30" },
+        { "kind": "Note", "note": "Prospectus booklets delivered to the college office. College cheque for Rs 33,000 received.", "daysAgo": 141, "time": "17:45" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Deepa Kulkarni",
+      "phone": "+91 96860-23471",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": { "company": "Aarogya Diagnostics", "city": "Hassan" },
+      "createdDaysAgo": 150,
+      "createdTime": "11:45",
+      "interactions": [
+        { "kind": "Call", "note": "Ordered 5,000 letterheads and 3,000 report covers with the new branch address.", "daysAgo": 9, "time": "10:20" },
+        { "kind": "WhatsApp", "note": "Sent the proof. She caught a wrong PIN code, fixed it and she approved.", "daysAgo": 7, "time": "13:40" },
+        { "kind": "Note", "note": "Letterheads and covers packed, 6 bundles. Sent on the evening bus to Hassan.", "daysAgo": 1, "time": "18:30" }
+      ],
+      "tasks": [
+        { "title": "Confirm letterheads reached Hassan", "dueInDays": 0, "createdDaysAgo": 1 }
+      ]
+    },
+    {
+      "name": "Tenzin Dolma",
+      "phone": "6363508127",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": { "company": "Norling Handicrafts", "city": "Kushalnagar" },
+      "createdDaysAgo": 27,
+      "createdTime": "14:00",
+      "interactions": [
+        { "kind": "Visit", "note": "Wants 1,000 gift tags and 500 round stickers for her handicraft shop. Left her logo on a pen drive.", "daysAgo": 27, "time": "14:10" },
+        { "kind": "WhatsApp", "note": "Sent tag and sticker proofs. Approved after one spelling fix.", "daysAgo": 25, "time": "11:45" },
+        { "kind": "WhatsApp", "note": "Couriered tags and stickers to Kushalnagar. She sent the Rs 4,200 UPI screenshot.", "daysAgo": 19, "time": "16:30" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Vikram Reddy",
+      "phone": "99004 17625",
+      "tags": ["Lead"],
+      "pinnedNote": "",
+      "fields": { "company": "Sai Krupa Developers", "city": "Mysuru" },
+      "createdDaysAgo": 18,
+      "createdTime": "12:00",
+      "interactions": [
+        { "kind": "Call", "note": "Needs 2,000 brochures for a villa project on Hunsur Road. 12 pages, glossy, 300 gsm cover.", "daysAgo": 18, "time": "12:10" },
+        { "kind": "WhatsApp", "note": "Sent quote: Rs 46,000 for 2,000 brochures. He will discuss with his partner and get back.", "daysAgo": 13, "time": "19:05" }
+      ],
+      "tasks": [
+        { "title": "Follow up on the brochure quote", "dueInDays": -2, "createdDaysAgo": 13 }
+      ]
+    },
+    {
+      "name": "Joseph Thomas",
+      "phone": "8105562934",
+      "tags": ["Lead"],
+      "pinnedNote": "",
+      "fields": { "company": "Green Valley Public School", "city": "Mandya" },
+      "createdDaysAgo": 4,
+      "createdTime": "15:25",
+      "interactions": [
+        { "kind": "Call", "note": "Got our number from Ramesh Gowda. School needs 1,200 diaries and ID cards for the new term.", "daysAgo": 4, "time": "15:30" },
+        { "kind": "Visit", "note": "Came to see diary samples. Liked the 160 page hard bound one. Wants a rate with the school logo on the cover.", "daysAgo": 1, "time": "11:00" }
+      ],
+      "tasks": [
+        { "title": "Send quote for 1,200 diaries and ID cards", "dueInDays": 2, "createdDaysAgo": 1 }
+      ]
+    },
+    {
+      "name": "Ananya Banerjee",
+      "phone": "+91 70221-48316",
+      "tags": ["Lead"],
+      "pinnedNote": "",
+      "fields": { "company": "Second Cup Cafe" },
+      "createdDaysAgo": 0,
+      "createdTime": "09:35",
+      "interactions": [
+        { "kind": "Visit", "note": "Walked in after seeing our board. Opening a cafe near Kukkarahalli Lake next month. Needs menu cards, takeaway boxes and paper bags.", "daysAgo": 0, "time": "09:40" }
+      ],
+      "tasks": [
+        { "title": "Send quote for menu cards, boxes and bags", "dueInDays": 0, "createdDaysAgo": 0 }
+      ]
+    }
+  ]
 }
