@@ -62,6 +62,18 @@ describe("ContactsPage", () => {
     expect(app.openContact).toHaveBeenLastCalledWith(11);
   });
 
+  it("arrow keys work before anything has focus and move the focus to the table", async () => {
+    const app = fakeApp();
+    renderWithApp(<ContactsPage />, app);
+    await screen.findByText("Meera Iyer");
+
+    fireEvent.keyDown(document.body, { key: "ArrowDown" });
+    const table = screen.getByLabelText("Customers table");
+    expect(table).toHaveFocus();
+    fireEvent.keyDown(table, { key: "Enter" });
+    expect(app.openContact).toHaveBeenCalledWith(11);
+  });
+
   it("opens the side panel when a name is clicked", async () => {
     const user = userEvent.setup();
     const app = fakeApp();

@@ -196,7 +196,7 @@ export function FieldGroup({
 export function FieldRow({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-8 items-start gap-1">
-      <div className="flex h-8 w-[104px] shrink-0 items-center gap-1.5 text-sm text-text-tertiary">
+      <div className="flex h-8 w-[120px] shrink-0 items-center gap-1.5 text-sm text-text-tertiary">
         <Icon className="size-3.5 shrink-0" strokeWidth={1.6} aria-hidden />
         <span className="truncate">{label}</span>
       </div>

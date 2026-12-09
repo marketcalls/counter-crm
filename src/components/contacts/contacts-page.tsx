@@ -1,5 +1,5 @@
 import { ChevronDown, Plus, Search, SearchX, User, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { TopBar } from "@/components/layout/top-bar";
@@ -29,6 +29,7 @@ import { ContactsTable } from "./contacts-table";
 export function ContactsPage() {
   const { preset, version, panel, openQuickAdd, openContact } = useApp();
   const rootRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
   const width = useWidth(rootRef);
 
   const [text, setText] = useState(() => getTableFilter().query);
@@ -93,10 +94,33 @@ export function ContactsPage() {
     setSelectedId(rows[next].id);
   }
 
-  function open(id: number) {
-    setSelectedId(id);
-    openContact(id);
-  }
+  // Stable, so the memoised table rows do not re-render on every selection change.
+  const open = useCallback(
+    (id: number) => {
+      setSelectedId(id);
+      openContact(id);
+    },
+    [openContact],
+  );
+
+  // Up and Down also work before anything has focus (a fresh page): they move
+  // the selection and put the focus on the table.
+  const moveRef = useRef(move);
+  useEffect(() => {
+    moveRef.current = move;
+  });
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      if (e.target !== document.body) return;
+      e.preventDefault();
+      tableRef.current?.focus();
+      moveRef.current(e.key === "ArrowDown" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   function onTableKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -235,6 +259,7 @@ export function ContactsPage() {
         }
       />
       <div
+        ref={tableRef}
         tabIndex={0}
         aria-label={`${preset.many} table`}
         onKeyDown={onTableKeyDown}

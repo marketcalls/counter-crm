@@ -9,7 +9,7 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 
 import { EntityChip, TagChip } from "@/components/ui/chips";
 import type { ContactRow } from "@/lib/api";
@@ -28,38 +28,14 @@ type Column = {
   render: (row: ContactRow) => ReactNode;
 };
 
-/**
- * The record table (design.md 5.3): 32px header and rows, sticky name column,
- * thin grid lines, hover and selected states and an "Add new" row. Selection
- * and keyboard handling live in the page; this renders and reports clicks.
- */
-export function ContactsTable({
-  rows,
-  preset,
-  selectedId,
-  onSelect,
-  onOpen,
-  onAddNew,
-}: {
-  rows: ContactRow[];
-  preset: Preset;
-  selectedId: number | null;
-  onSelect: (id: number) => void;
-  onOpen: (id: number) => void;
-  onAddNew: () => void;
-}) {
-  const rowRefs = useRef(new Map<number, HTMLTableRowElement>());
+const HEADER_CELL =
+  "sticky top-0 z-10 h-8 border-r border-b border-border-light bg-background px-2 text-left font-medium text-text-tertiary";
+const BODY_CELL = "h-8 border-r border-b border-border-light px-2";
 
-  // Keep the selected row visible while moving with the arrow keys.
-  useEffect(() => {
-    if (selectedId === null) return;
-    rowRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
-  }, [selectedId]);
-
-  const now = new Date();
+/** Columns after Name (design.md 5.3 widths): phone, tags, activity, follow-up, preset fields, created. */
+function buildColumns(preset: Preset, now: Date): Column[] {
   const today = todayLocal(now);
-
-  const columns: Column[] = [
+  return [
     {
       key: "phone",
       label: "Phone",
@@ -118,10 +94,46 @@ export function ContactsTable({
       render: (r) => <Truncate>{dayGroupLabel(r.createdAt, now)}</Truncate>,
     },
   ];
+}
 
-  const headerCell =
-    "sticky top-0 z-10 h-8 border-r border-b border-border-light bg-background px-2 text-left font-medium text-text-tertiary";
-  const bodyCell = "h-8 border-r border-b border-border-light px-2";
+/**
+ * The record table (design.md 5.3): 32px header and rows, sticky name column,
+ * thin grid lines, hover and selected states and an "Add new" row. Selection
+ * and keyboard handling live in the page; this renders and reports clicks.
+ * Rows are memoised, so moving the selection re-renders two rows, not all.
+ */
+export function ContactsTable({
+  rows,
+  preset,
+  selectedId,
+  onSelect,
+  onOpen,
+  onAddNew,
+}: {
+  rows: ContactRow[];
+  preset: Preset;
+  selectedId: number | null;
+  /** Keep stable (a state setter or useCallback) so rows stay memoised. */
+  onSelect: (id: number) => void;
+  /** Keep stable (useCallback) so rows stay memoised. */
+  onOpen: (id: number) => void;
+  onAddNew: () => void;
+}) {
+  const rowRefs = useRef(new Map<number, HTMLTableRowElement>());
+  const registerRow = useCallback((id: number, el: HTMLTableRowElement | null) => {
+    if (el) rowRefs.current.set(id, el);
+    else rowRefs.current.delete(id);
+  }, []);
+
+  // Keep the selected row visible while moving with the arrow keys.
+  useEffect(() => {
+    if (selectedId === null) return;
+    rowRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
+  }, [selectedId]);
+
+  // "Today" and relative labels are computed when the data arrives.
+  const now = useMemo(() => new Date(), [rows]);
+  const columns = useMemo(() => buildColumns(preset, now), [preset, now]);
 
   return (
     <table className="w-max min-w-full table-fixed border-separate border-spacing-0 text-base">
@@ -134,11 +146,11 @@ export function ContactsTable({
       </colgroup>
       <thead>
         <tr>
-          <th scope="col" className={cn(headerCell, "left-0 z-20")}>
+          <th scope="col" className={cn(HEADER_CELL, "left-0 z-20")}>
             <HeaderLabel icon={User} label="Name" />
           </th>
           {columns.map((c) => (
-            <th key={c.key} scope="col" className={headerCell}>
+            <th key={c.key} scope="col" className={HEADER_CELL}>
               <HeaderLabel icon={c.icon} label={c.label} />
             </th>
           ))}
@@ -146,65 +158,17 @@ export function ContactsTable({
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => {
-          const selected = row.id === selectedId;
-          return (
-            <tr
-              key={row.id}
-              ref={(el) => {
-                if (el) rowRefs.current.set(row.id, el);
-                else rowRefs.current.delete(row.id);
-              }}
-              aria-selected={selected}
-              data-selected={selected || undefined}
-              onClick={() => onSelect(row.id)}
-              className={cn(
-                "group/row scroll-mt-8 transition-colors duration-75",
-                selected ? "bg-accent-tint" : "hover:bg-hover",
-              )}
-            >
-              <td
-                className={cn(
-                  bodyCell,
-                  "sticky left-0 z-[1]",
-                  // The sticky cell needs an opaque fill; the inset shadow adds the hover tint on top.
-                  selected ? "bg-accent-tint" : "bg-background group-hover/row:shadow-[inset_0_0_0_999px_var(--hover)]",
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-1">
-                  <EntityChip
-                    name={row.name}
-                    className="min-w-0"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect(row.id);
-                      onOpen(row.id);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-label={`Open ${row.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelect(row.id);
-                      onOpen(row.id);
-                    }}
-                    className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-text-tertiary opacity-0 transition-opacity duration-75 group-hover/row:opacity-100 hover:bg-hover-medium hover:text-foreground"
-                  >
-                    <ArrowUpRight className="size-3.5" strokeWidth={1.6} aria-hidden />
-                  </button>
-                </div>
-              </td>
-              {columns.map((c) => (
-                <td key={c.key} className={bodyCell}>
-                  {c.render(row)}
-                </td>
-              ))}
-              <td className="h-8 border-b border-border-light" />
-            </tr>
-          );
-        })}
+        {rows.map((row) => (
+          <TableRow
+            key={row.id}
+            row={row}
+            selected={row.id === selectedId}
+            columns={columns}
+            onSelect={onSelect}
+            onOpen={onOpen}
+            registerRow={registerRow}
+          />
+        ))}
         <tr>
           <td colSpan={columns.length + 2} className="h-8 border-b border-border-light p-0">
             <button
@@ -221,6 +185,68 @@ export function ContactsTable({
     </table>
   );
 }
+
+const TableRow = memo(function TableRow({
+  row,
+  selected,
+  columns,
+  onSelect,
+  onOpen,
+  registerRow,
+}: {
+  row: ContactRow;
+  selected: boolean;
+  columns: Column[];
+  onSelect: (id: number) => void;
+  onOpen: (id: number) => void;
+  registerRow: (id: number, el: HTMLTableRowElement | null) => void;
+}) {
+  const open = (e: MouseEvent) => {
+    e.stopPropagation();
+    onSelect(row.id);
+    onOpen(row.id);
+  };
+  return (
+    <tr
+      ref={(el) => registerRow(row.id, el)}
+      aria-selected={selected}
+      data-selected={selected || undefined}
+      onClick={() => onSelect(row.id)}
+      className={cn(
+        "group/row scroll-mt-8 transition-colors duration-75",
+        selected ? "bg-accent-tint" : "hover:bg-hover",
+      )}
+    >
+      <td
+        className={cn(
+          BODY_CELL,
+          "sticky left-0 z-[1]",
+          // The sticky cell needs an opaque fill; the inset shadow adds the hover tint on top.
+          selected ? "bg-accent-tint" : "bg-background group-hover/row:shadow-[inset_0_0_0_999px_var(--hover)]",
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          <EntityChip name={row.name} className="min-w-0" onClick={open} />
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Open ${row.name}`}
+            onClick={open}
+            className="ml-auto flex size-5 shrink-0 items-center justify-center rounded-sm text-text-tertiary opacity-0 transition-opacity duration-75 group-hover/row:opacity-100 hover:bg-hover-medium hover:text-foreground"
+          >
+            <ArrowUpRight className="size-3.5" strokeWidth={1.6} aria-hidden />
+          </button>
+        </div>
+      </td>
+      {columns.map((c) => (
+        <td key={c.key} className={BODY_CELL}>
+          {c.render(row)}
+        </td>
+      ))}
+      <td className="h-8 border-b border-border-light" />
+    </tr>
+  );
+});
 
 function HeaderLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (

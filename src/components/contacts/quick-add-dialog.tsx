@@ -25,12 +25,13 @@ import { cn } from "@/lib/utils";
  */
 export function QuickAddDialog() {
   const { quickAdd, closeQuickAdd } = useApp();
-  // Every openQuickAdd() call (and every "save and add another") starts a fresh form.
+  // Every openQuickAdd() call (and every "save and add another") starts a fresh
+  // form. Closing keeps the old form, so it does not empty while fading out.
   const [tracked, setTracked] = useState<QuickAddState>(quickAdd);
   const [session, setSession] = useState(0);
   if (tracked !== quickAdd) {
     setTracked(quickAdd);
-    setSession((s) => s + 1);
+    if (quickAdd.open) setSession((s) => s + 1);
   }
 
   return (

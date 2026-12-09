@@ -153,7 +153,7 @@ export function DeleteContactDialog({
       ? `This also deletes ${parts.join(" and ")}. This cannot be undone.`
       : "Their timeline and follow-ups are deleted too. This cannot be undone.";
 
-  async function confirm(e: MouseEvent) {
+  async function confirmDelete(e: MouseEvent) {
     // Keep the dialog open until the delete has finished.
     e.preventDefault();
     if (busy) return;
@@ -184,7 +184,7 @@ export function DeleteContactDialog({
             variant="destructive-solid"
             className={cn(busy && "opacity-70")}
             disabled={busy}
-            onClick={confirm}
+            onClick={confirmDelete}
           >
             Delete
           </AlertDialogAction>
