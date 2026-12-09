@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 /** design.md 4.6: normal motion, used for the panel slide. */
 export const PANEL_MS = 300;
 
+/** Width of the open panel slot in px (the w-[400px] classes below). */
+export const PANEL_WIDTH = 400;
+
 /** True while a dialog, alert dialog or menu is open; those own Esc first. */
 export function overlayOpen(): boolean {
   return (
@@ -40,7 +43,8 @@ export function isEditable(target: EventTarget | null): target is HTMLElement {
  *
  * Esc closes the panel unless a dialog or menu handled it first. Esc in a text
  * field inside a contact panel only leaves the field (inline edits and the
- * composer use Esc to cancel); in the search panel it closes the panel.
+ * composer use Esc to cancel); in the search panel, or in a field elsewhere on
+ * the page (for example the contacts search box), it closes the panel.
  */
 export function SidePanel() {
   const app = useApp();
@@ -65,12 +69,10 @@ export function SidePanel() {
       if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
       if (overlayOpen()) return;
       const target = e.target;
-      if (isEditable(target)) {
-        const inSearch = panel.kind === "search" && asideRef.current?.contains(target);
-        if (!inSearch) {
-          target.blur();
-          return;
-        }
+      // Only a field inside the contact panel keeps the panel open on Esc.
+      if (panel.kind === "contact" && isEditable(target) && asideRef.current?.contains(target)) {
+        target.blur();
+        return;
       }
       closePanel();
     };

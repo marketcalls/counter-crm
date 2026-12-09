@@ -1,17 +1,20 @@
+import { DatabaseZap } from "lucide-react";
 import { useEffect } from "react";
 
 import { ContactsPage } from "@/components/contacts/contacts-page";
 import { QuickAddDialog } from "@/components/contacts/quick-add-dialog";
 import { RecordPage } from "@/components/contacts/record-page";
 import { FollowUpsPage } from "@/components/followups/followups-page";
-import { isEditable, overlayOpen, SidePanel } from "@/components/layout/side-panel";
+import { isEditable, overlayOpen, PANEL_WIDTH, SidePanel } from "@/components/layout/side-panel";
 import { Sidebar } from "@/components/layout/sidebar";
 import { FirstRun } from "@/components/settings/first-run";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { TodayPage } from "@/components/today/today-page";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AppProvider, useApp, type View } from "@/lib/app-state";
+import { AppProvider, useApp, useAppLoad, type Panel, type View } from "@/lib/app-state";
 
 /**
  * Toasts per design.md 5.13: the shared Toaster already sits bottom right with
@@ -27,25 +30,52 @@ const TOAST_OPTIONS = {
   style: { padding: "12px" },
 };
 
+/** sonner's default gap between the toasts and the window edge. */
+const TOAST_EDGE = 24;
+
 export default function App() {
   return (
     <AppProvider>
       <TooltipProvider delayDuration={400}>
         <Shell />
-        <Toaster toastOptions={TOAST_OPTIONS} />
+        <AppToaster />
       </TooltipProvider>
     </AppProvider>
   );
 }
 
+/** The contact the full record page shows, or null when the side panel slot is in use. */
+function recordPageId(panel: Panel, expanded: boolean): number | null {
+  return expanded && panel?.kind === "contact" ? panel.contactId : null;
+}
+
+/**
+ * Toasts stay bottom right (design.md 5.13). While the side panel is open they
+ * sit at the bottom right of the page beside it, so they never cover the
+ * panel's footer (More, WhatsApp, Log activity) or the search key hints.
+ */
+function AppToaster() {
+  const { settings, panel, expanded } = useApp();
+  const panelShown = settings !== null && panel !== null && recordPageId(panel, expanded) === null;
+  return (
+    <Toaster
+      toastOptions={TOAST_OPTIONS}
+      offset={{ right: panelShown ? PANEL_WIDTH + TOAST_EDGE : TOAST_EDGE }}
+    />
+  );
+}
+
 function Shell() {
   const { settings, loading, view, panel, expanded } = useApp();
+  const load = useAppLoad();
   useGlobalShortcuts(settings !== null);
 
   if (loading) return <div className="h-full bg-shell" />;
+  // A failed read is not "nothing saved": first run here would overwrite the saved settings.
+  if (!settings && load.error !== null) return <LoadError error={load.error} retrying={load.retrying} onRetry={load.retry} />;
   if (!settings) return <FirstRun />;
 
-  const recordId = expanded && panel?.kind === "contact" ? panel.contactId : null;
+  const recordId = recordPageId(panel, expanded);
 
   return (
     <div className="flex h-full bg-shell text-foreground">
@@ -57,6 +87,29 @@ function Shell() {
         {recordId === null && <SidePanel />}
       </div>
       <QuickAddDialog />
+    </div>
+  );
+}
+
+/** Blank shell shown when the saved settings could not be read at start-up. */
+function LoadError({ error, retrying, onRetry }: { error: string; retrying: boolean; onRetry: () => void }) {
+  return (
+    <div className="flex h-full items-center justify-center overflow-auto bg-shell p-6">
+      <EmptyState
+        icon={DatabaseZap}
+        title={<h1>Could not open your data</h1>}
+        description={
+          <>
+            <p>{error}</p>
+            <p>Your saved data has not been changed.</p>
+          </>
+        }
+        action={
+          <Button variant="outline" size="sm" disabled={retrying} onClick={onRetry}>
+            Try again
+          </Button>
+        }
+      />
     </div>
   );
 }

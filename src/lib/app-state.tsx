@@ -12,7 +12,7 @@ export type Panel = null | { kind: "contact"; contactId: number; tab: PanelTab }
 export type QuickAddState = { open: boolean; editId?: number };
 
 export interface AppContextValue {
-  /** null until first-run setup is saved (and while loading). */
+  /** null until first-run setup is saved (and while loading, or when loading failed: see useAppLoad). */
   settings: Settings | null;
   /** True until the first getSettings call settles. */
   loading: boolean;
@@ -49,6 +49,25 @@ export interface AppContextValue {
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);
+
+/**
+ * Whether the first getSettings call failed. Kept apart from AppContextValue
+ * (whose shape is frozen) so the shell can tell "no settings saved yet" (show
+ * first run) from "settings could not be read" (show an error and Try again,
+ * never first run, which would overwrite the saved settings).
+ */
+export interface AppLoadState {
+  /** The error message while the last attempt failed, otherwise null. */
+  error: string | null;
+  /** True while a retry is running. */
+  retrying: boolean;
+  /** Runs getSettings again. */
+  retry: () => void;
+}
+
+const AppLoadContext = createContext<AppLoadState>({ error: null, retrying: false, retry: () => {} });
+
+export const useAppLoad = () => useContext(AppLoadContext);
 
 const VIEW_KEY = "counter-view";
 const PANEL_KEY = "counter-panel";
@@ -127,6 +146,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const [quickAdd, setQuickAdd] = useState<QuickAddState>({ open: false });
   const [version, setVersion] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,18 +157,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((s) => {
         if (cancelled) return;
         setSettings(s);
+        setLoadError(null);
         if (s) setTheme(s.theme);
       })
       .catch((e) => {
-        if (!cancelled) toast.error(api.errorMessage(e));
+        if (cancelled) return;
+        const message = api.errorMessage(e);
+        setLoadError(message);
+        toast.error(message);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        setLoading(false);
+        setRetrying(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [setTheme]);
+  }, [setTheme, attempt]);
+
+  // A retry keeps the error screen up (loading stays false) with its button busy.
+  const retryLoad = useCallback(() => {
+    setRetrying(true);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  const load = useMemo<AppLoadState>(
+    () => ({ error: loadError, retrying, retry: retryLoad }),
+    [loadError, retrying, retryLoad],
+  );
 
   useEffect(() => persist(VIEW_KEY, view), [view]);
   useEffect(() => persist(PANEL_KEY, JSON.stringify(panel)), [panel]);
@@ -230,7 +269,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      <AppLoadContext.Provider value={load}>{children}</AppLoadContext.Provider>
+    </AppContext.Provider>
+  );
 }
 
 export function useApp(): AppContextValue {
