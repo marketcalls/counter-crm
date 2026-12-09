@@ -154,3 +154,7 @@ Tauri 2, Rust, SQLite (rusqlite), React 19, TypeScript, Vite, Tailwind 4 and
 shadcn/ui.
 
 The visual style is inspired by Twenty CRM. No Twenty code, name or logo is used.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

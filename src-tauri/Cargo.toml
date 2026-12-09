@@ -2,6 +2,7 @@
 name = "counter"
 version = "0.1.0"
 description = "Counter: a single-user CRM for small business owners"
+license = "MIT"
 edition = "2024"
 rust-version = "1.94"
 
