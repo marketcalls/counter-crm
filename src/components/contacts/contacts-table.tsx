@@ -13,12 +13,12 @@ import { memo, useCallback, useEffect, useMemo, useRef, type MouseEvent, type Re
 
 import { EntityChip, TagChip } from "@/components/ui/chips";
 import type { ContactRow } from "@/lib/api";
-import { dayGroupLabel, dueInfo, relativeTime, todayLocal } from "@/lib/format";
+import { dayGroupLabel, dueInfo, dueToneClass, relativeTime, todayLocal } from "@/lib/format";
 import type { Preset } from "@/lib/presets";
 import { cn } from "@/lib/utils";
 
 import { PhoneMenuPill } from "./contact-actions";
-import { DUE_TONE_CLASS, FIELD_ICONS, formatFieldValue } from "./contact-utils";
+import { FIELD_ICONS, formatFieldValue } from "./contact-utils";
 
 type Column = {
   key: string;
@@ -72,7 +72,7 @@ function buildColumns(preset: Preset, now: Date): Column[] {
       render: (r) => {
         if (!r.nextFollowUp) return null;
         const due = dueInfo(r.nextFollowUp, today);
-        return <Truncate className={DUE_TONE_CLASS[due.tone]}>{due.label}</Truncate>;
+        return <Truncate className={dueToneClass(due.tone)}>{due.label}</Truncate>;
       },
     },
     ...preset.fields.map<Column>((field) => ({

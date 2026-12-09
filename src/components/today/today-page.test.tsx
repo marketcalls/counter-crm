@@ -8,7 +8,7 @@ import * as api from "@/lib/api";
 import type { ContactRow, Task, Today } from "@/lib/api";
 import { AppContext } from "@/lib/app-state";
 
-import { daySummary, greeting, TodayPage } from "./today-page";
+import { daySummary, greeting, notSeenLabel, TodayPage } from "./today-page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -133,5 +133,13 @@ describe("Today helpers", () => {
     expect(daySummary(1, 0)).toBe("1 follow-up due today.");
     expect(daySummary(3, 2)).toBe("3 follow-ups due today and 2 overdue.");
     expect(daySummary(0, 2)).toBe("2 follow-ups overdue.");
+  });
+
+  it("labels a not-seen contact by last activity, or by when it was added", () => {
+    const now = new Date(2026, 11, 9, 10);
+    expect(notSeenLabel({ lastActivityAt: "2026-09-01T12:00:00+05:30", createdAt: "2026-01-01T10:00:00+05:30" }, now)).toBe(
+      "3 months ago",
+    );
+    expect(notSeenLabel({ lastActivityAt: null, createdAt: "2026-08-31T10:00:00+05:30" }, now)).toBe("Added 3 months ago");
   });
 });

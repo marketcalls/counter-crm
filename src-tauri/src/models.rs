@@ -205,7 +205,8 @@ pub struct Today {
     pub next7: Vec<Task>,
     /// Last 5 contacts by created date.
     pub recent: Vec<ContactRow>,
-    /// Up to 5 contacts whose last activity is 60 or more days ago.
+    /// Up to 5 contacts last seen 60 or more days ago: by last activity, or by
+    /// created date when nothing was logged. Longest unseen first.
     pub not_seen: Vec<ContactRow>,
     pub counts: TodayCounts,
 }

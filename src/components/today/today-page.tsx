@@ -1,5 +1,5 @@
 import { CalendarClock, House, PhoneCall, Plus, SquareCheck, User, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { FollowUpRow } from "@/components/followups/followup-row";
@@ -29,6 +29,16 @@ export function daySummary(dueToday: number, overdue: number): string {
   if (today) return `${today}.`;
   if (overdue > 0) return `${countLabel(overdue, "follow-up", "follow-ups")} overdue.`;
   return "You are all caught up.";
+}
+
+/**
+ * When a Not seen contact was last seen: their last activity ("3 months ago"),
+ * or for someone added long ago with nothing logged, when they were added.
+ */
+export function notSeenLabel(contact: Pick<ContactRow, "lastActivityAt" | "createdAt">, now?: Date): string {
+  if (contact.lastActivityAt) return relativeTime(contact.lastActivityAt, now);
+  const added = relativeTime(contact.createdAt, now);
+  return added ? `Added ${added.toLowerCase()}` : "";
 }
 
 /**
@@ -147,8 +157,11 @@ export function TodayPage() {
                     <List>
                       {data.notSeen.map((c) => (
                         <ContactLine key={c.id} contact={c} onOpen={() => openContact(c.id)}>
-                          <span className="shrink-0 text-sm text-text-tertiary" title="Last activity">
-                            {relativeTime(c.lastActivityAt)}
+                          <span
+                            className="shrink-0 text-sm text-text-tertiary"
+                            title={c.lastActivityAt ? "Last activity" : "Added, nothing logged yet"}
+                          >
+                            {notSeenLabel(c)}
                           </span>
                           <Button
                             variant="tertiary"
@@ -238,11 +251,14 @@ function Block({
   action?: ReactNode;
   children: ReactNode;
 }) {
+  const id = useId();
   return (
-    <section className="flex min-w-0 flex-col gap-2">
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
       <div className="flex h-6 items-center gap-2">
         <Icon className={cn("size-4 shrink-0", iconClassName)} strokeWidth={2} aria-hidden />
-        <h3 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h3>
+        <h3 id={id} className="min-w-0 flex-1 truncate text-base font-semibold">
+          {title}
+        </h3>
         {action}
       </div>
       {children}

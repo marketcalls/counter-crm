@@ -1,6 +1,8 @@
 # Counter: Build contracts
 
-Written by the Foundation step. This is the single source of truth for the five
+Written by the Foundation step and brought up to date by the Integration step
+(the "Integration notes" in sections 5, 6, 10, 13 and 16 record what the five
+builders added or settled). This is the single source of truth for the five
 builders (backend, shell, contacts, followups, mock). Read it with `prd.md`
 (requirements) and `design.md` (visual system). Where this file and the code
 differ, the code in the shared files wins; report the difference.
@@ -22,6 +24,7 @@ counter-crm/
   src/
     main.tsx                 ThemeProvider > App
     App.tsx                  AppProvider > TooltipProvider > Shell + Toaster
+    App.smoke.test.tsx       whole app on the mock: the prd.md section 5 acceptance flows
     index.css                tokens, Tailwind theme, .tag-* classes
     test-setup.ts            jest-dom matchers, cleanup, localStorage.clear after each test
     lib/
@@ -37,7 +40,7 @@ counter-crm/
       utils.ts               cn
     components/
       ui/                    shadcn (radix-nova) restyled to design.md, plus chips.tsx, empty-state.tsx
-      layout/                sidebar.tsx, top-bar.tsx, view-bar.tsx, side-panel.tsx
+      layout/                sidebar.tsx, top-bar.tsx, view-bar.tsx, side-panel.tsx, icon-button.tsx
       today/                 today-page.tsx
       settings/              first-run.tsx, settings-page.tsx
       contacts/              contacts-page.tsx, quick-add-dialog.tsx, contact-panel.tsx, record-page.tsx
@@ -55,9 +58,9 @@ counter-crm/
       paths.rs               data folder (COUNTER_DATA_DIR, debug ./data, release app_data_dir)
       models.rs              serde structs, camelCase
       error.rs               AppError
-      commands.rs            the 16 commands (bodies are todo!() until backend fills them)
-      db.rs                  open + migrations done; query functions are stubs
-      phone.rs               normalize_phone done, with tests
+      commands.rs            the 16 commands, thin wrappers over db.rs
+      db.rs                  open, migrations (user_version 2), queries, today_for, CSV export, tests
+      phone.rs               normalize_phone, with tests
 ```
 
 Each builder may add new files inside the folders they own (for example
@@ -151,7 +154,7 @@ Value formats:
 - Timestamps (`createdAt`, `updatedAt`, `at`, `doneAt`, `lastActivityAt`): RFC 3339 with the local offset, for example `2026-12-09T10:15:00+05:30`.
 - Dates (`dueDate`, `nextFollowUp`, `Today.date`): local calendar date `YYYY-MM-DD`.
 - `next7`: due tomorrow up to and including today + 7. `overdue`: due before today. Done tasks are never in Today buckets.
-- `notSeen`: contacts whose last activity is 60 or more days before today (contacts with no activity at all are not included), max 5, oldest activity first.
+- `notSeen`: contacts last seen 60 or more days before today, max 5, longest unseen first. "Last seen" is `COALESCE(lastActivityAt, createdAt)`, so a contact added 60 or more days ago with nothing logged is included (a contact added recently with nothing logged is not). Order: `COALESCE(lastActivityAt, createdAt)` ascending, ties by id ascending. The date compared is the first 10 characters of the local stamp. The Today page shows "Added 3 months ago" for a contact with no activity.
 - `recent`: last 5 contacts by `createdAt`, newest first.
 - `counts.open`: all open tasks. `counts.overdue`: open tasks due before today. `counts.loggedToday`: interactions with `at` on today's local date. `counts.contacts`: all contacts.
 
@@ -169,9 +172,15 @@ Every wrapper rejects with an `AppError` (the transport runs `toAppError` on any
 rejection), so `catch (e) { const err = toAppError(e); if (err.code === 'DUPLICATE_PHONE') ... }` is safe.
 `UNKNOWN` exists only on the frontend (for example a Tauri argument error).
 
-Backend messages are user-facing, sentence case: for example `Name is required`,
-`Title is required`, `Contact not found`, and for duplicates
-`This number belongs to {existingName}`.
+Backend messages are user-facing, sentence case. Both backends use exactly these:
+
+| Code | Message |
+|---|---|
+| VALIDATION | `Business name is required`, `Business name must be 60 characters or fewer`, `Name is required`, `Title is required`, `Due date is invalid` |
+| NOT_FOUND | `Contact not found`, `Timeline entry not found`, `Follow-up not found` (and `Record not found` from a bare rusqlite no-rows error) |
+| DUPLICATE_PHONE | `This number belongs to {existingName}` |
+| IO | `No file was chosen`, `Could not write {path}: {os error}` |
+| DB | the SQLite error text |
 
 ### 5.3 Transport
 
@@ -206,15 +215,16 @@ object passed to `mockInvoke` is exactly the one passed to `invoke` (table below
 | `getDbPath()` | `get_db_path` | none | `string` | none |
 
 Behaviour both backends (Rust and mock) must share:
-- `list_contacts`: `query` matches name, phone digits, tags and field values, case-insensitive substring. For the phone, compare against the digits of the query (a query of `11223` or `98450 11` matches `919845011223`). `tag` keeps contacts having that tag (case-insensitive exact). `null` or `""` means no filter. Sort: one merged ordering by `COALESCE(lastActivityAt, createdAt)` descending, ties by id descending (a contact with no activity is placed by its created time).
-- `create_contact` and `update_contact`: trim name (required, VALIDATION `Name is required`); normalise phone (prd.md F4); trim and de-duplicate tags; trim pinned note; drop empty field values. Duplicate phone (another contact, non-empty) fails with DUPLICATE_PHONE.
+- `list_contacts`: `query` (trimmed) matches name, tags and field values (not field keys), case-insensitive substring, and phone digits. For the phone, compare against the digits of the query, but only when the query has digits and no letters (a query of `11223` or `98450 11` matches `919845011223`; `Flat 4B` does not match every phone with a 4). `tag` keeps contacts having that tag (case-insensitive exact). `null` or `""` means no filter. Sort: one merged ordering by `COALESCE(lastActivityAt, createdAt)` descending, ties by id descending (a contact with no activity is placed by its created time).
+- `create_contact` and `update_contact`: trim name (required, VALIDATION `Name is required`); normalise phone (prd.md F4); tags: trim each, split any tag that contains a comma, drop empties, remove case-insensitive duplicates (the first spelling wins; same as `splitTags`); trim pinned note; trim field keys and values and drop empty ones. Duplicate phone (another contact, non-empty) fails with DUPLICATE_PHONE; a contact's own number is not a duplicate on update. `update_contact` replaces the whole `fields` map, keeps `createdAt` and fails with NOT_FOUND for a missing contact, so the UI sends `{ ...contact.fields, ...visibleEdits }` to keep values of fields the current preset hides (prd.md F1).
 - `add_interaction`: `note` is trimmed and may be empty; `at` is now (local, RFC 3339).
-- `add_task`: title trimmed, required (`Title is required`); `dueDate` must be `YYYY-MM-DD` (VALIDATION `Due date is invalid`).
-- `set_task_done`: done sets `doneAt` to now, false sets it to null. Returns the updated task.
+- `add_task`: title trimmed, required (`Title is required`); `dueDate` must be a real calendar date written as `YYYY-MM-DD` (VALIDATION `Due date is invalid`). Checked in that order, then the contact (NOT_FOUND).
+- `set_task_done`: done sets `doneAt` to now, but a task that is already done keeps its existing `doneAt`; false sets it to null. Returns the updated task.
 - `list_tasks`: open by `dueDate` ascending then id; done by `doneAt` descending.
 - `ContactDetail.tasks`: open first by `dueDate`, then done by `doneAt` descending. `interactions`: `at` descending, ties by id descending.
 - `search`: same matching as `list_contacts` for contacts (max 8, same sort); tasks whose title matches, open and done, open first (max 8). Empty query returns empty lists.
-- `export_contacts_csv`: UTF-8 with BOM; columns `Name, Phone, Tags, Pinned note, {each field label}, Created, Last activity`; phone written as `+919845011223` style or formatted, tags joined with `, `. The mock returns the contact count without writing a file.
+- `export_contacts_csv`: UTF-8 with BOM; columns `Name, Phone, Tags, Pinned note, {each field label}, Created, Last activity`; rows in the contacts table order; phone written as the app shows it (`+91 98450 11223`, other numbers `+` and the digits); tags joined with `, `; Created and Last activity written as `YYYY-MM-DD HH:MM` (local) so Excel reads them as dates. An empty path fails with IO `No file was chosen`. The mock returns the contact count without writing a file.
+- Timestamps are stamped with whole seconds (`2026-12-09T16:05:07+05:30`), so stored times sort as text.
 
 ### 5.5 Desktop helpers (browser-safe)
 
@@ -223,6 +233,11 @@ openExternal(url: string): Promise<void>        // opener plugin openUrl; window
 revealInFolder(path: string): Promise<void>     // opener plugin revealItemInDir; rejects with IO outside Tauri
 chooseCsvSavePath(defaultName: string): Promise<string | null>  // dialog plugin save(); null when cancelled; returns defaultName outside Tauri
 ```
+
+Integration note: the Settings page checks `isTauri()` before exporting and, in a
+plain browser, shows the toast "Export needs the desktop app" instead of calling
+the mock export. "Show in folder" likewise shows "Show in folder needs the
+desktop app".
 
 Use these instead of importing the plugins directly, so the UI keeps working on
 the mock. WhatsApp: `openExternal(waLink(contact.phone))`.
@@ -254,20 +269,27 @@ export_contacts_csv(state, path: String, field_labels: Vec<(String, String)>) ->
 get_db_path(state) -> AppResult<String>
 ```
 
-All 16 are registered in `lib.rs`. Their bodies are `todo!()` until the backend
-step implements them (thin wrappers over `db.rs`).
+All 16 are registered in `lib.rs`. Each is a thin wrapper that locks the
+connection with `state.conn()` and calls the matching function in `db.rs`.
+`get_today` passes `chrono::Local::now().date_naive()`; `get_db_path` returns the
+path as a string. The commands are sync (Tauri runs them on the main thread);
+at 2,000 contacts each takes about 20 ms in a debug build.
 
 ### 6.2 State, data folder, plugins (`lib.rs`, `paths.rs`)
 
 ```rust
 pub struct AppState { pub conn: Mutex<rusqlite::Connection>, pub db_path: PathBuf }
+impl AppState { pub fn conn(&self) -> MutexGuard<'_, rusqlite::Connection> }  // recovers a poisoned lock
 ```
 
 Data folder: `COUNTER_DATA_DIR` if set; debug builds `<project>/data`; release
 builds `app.path().app_data_dir()`. File name `counter.db`. Plugins: opener,
 dialog, and log (debug builds only). `db::open` creates the folder, sets
 `foreign_keys = ON` and `journal_mode = WAL`, and runs migrations by
-`PRAGMA user_version` (migration 1 is the prd.md section 8 schema).
+`PRAGMA user_version` (migration 1 is the prd.md section 8 schema; migration 2
+adds `CREATE INDEX tasks_contact ON tasks(contact_id, done_at, due_date)` for the
+per-contact next follow-up, open count and delete cascade; `user_version` is now
+2). No shapes change.
 
 ### 6.3 Models (`models.rs`)
 
@@ -291,8 +313,10 @@ Serialises to `{ code, message }`, plus `existingId` and `existingName` for
 
 ### 6.5 Capabilities
 
-`core:default`, `dialog:default`, `dialog:allow-save`, `opener:default`,
+`core:default`, `dialog:default`, `dialog:allow-save`,
 `opener:allow-reveal-item-in-dir`, and `opener:allow-open-url` scoped to `https://wa.me/*`.
+`opener:default` is deliberately not granted: it includes `allow-default-urls`
+(any `http`, `https`, `mailto` and `tel` URL), which would defeat the wa.me scope.
 
 ## 7. `src/lib/app-state.tsx` (shell owns; API frozen)
 
@@ -394,6 +418,24 @@ splitTags(text: string): string[]              // 'VIP, bridal ,, vip' to ['VIP'
 signatures. Tone colours: overdue `text-danger`, today `text-warning`, soon and
 later `text-text-tertiary`.
 
+Integration note: added exports (existing signatures unchanged):
+
+```ts
+normalizePhone(raw: string): string            // prd.md F4, same rules as phone.rs; the mock re-exports it
+isValidYmd(ymd: string): boolean               // a real calendar date written as YYYY-MM-DD
+localYmd(iso: string | null): string           // local date of a timestamp, '' for null or invalid
+DUE_GROUP_LABELS: Record<DueTone, string>      // Overdue, Today, Next 7 days, Later
+dueToneClass(tone: DueTone): string            // text-danger, text-warning or text-text-tertiary
+doneLabel(doneAt: string | null, now?: Date): string   // 'Done today', 'Done 3 days ago', 'Done'
+```
+
+Behaviour notes: calendar arithmetic uses day numbers (no `Date`), so it never
+shifts with time zones or daylight saving; a date-only string is read as a local
+date; `formatPhone` and `waLink` normalise raw input first; `inr` shows paise only
+when there are any (`₹1,234.50`); `relativeTime` counts whole calendar months
+then years; invalid input gives `""` (or the input unchanged for `shortDate` and
+`longDate`) instead of `NaN`.
+
 ## 11. Styling contract (`src/index.css`, shared, read-only)
 
 Root font size is 13px and `--spacing` is 4px, so `p-2` is 8px, `h-8` is 32px,
@@ -492,10 +534,11 @@ EmptyState({ icon: LucideIcon; title: ReactNode; description?: ReactNode; action
 
 | File | Export and props | Owner | Notes |
 |---|---|---|---|
-| layout/sidebar.tsx | `Sidebar()` | shell | 220px, business tile `tag-${preset.color}`, Today, Search, Settings, "Workspace", `preset.many`, Follow-ups |
+| layout/sidebar.tsx | `Sidebar()` | shell | 220px, business tile `tag-${tagColor(settings.businessName)}` (the preset colour is used on the type cards), Today, Search, Settings, "Workspace", `preset.many`, Follow-ups with an open-count badge; collapses to a 44px rail (localStorage `counter-sidebar-collapsed`) |
+| layout/icon-button.tsx | `IconButton({ label: string; icon: LucideIcon; side?: 'top' \| 'right' \| 'bottom' \| 'left' } & ButtonProps)` | shell | 24px ghost icon button with aria-label and tooltip (contacts has its own children-based variant in `contacts/icon-button.tsx`) |
 | layout/top-bar.tsx | `TopBar({ icon: LucideIcon; iconClassName?: string; title: ReactNode; actions?: ReactNode })` | shell | 44px; pages render it themselves |
 | layout/view-bar.tsx | `ViewBar({ left: ReactNode; right?: ReactNode })` | shell | 44px; pages render it themselves |
-| layout/side-panel.tsx | `SidePanel()` | shell | 400px slot; `ContactPanel` for `{kind:'contact'}` (pass `key={contactId}`), `SearchPanel` for `{kind:'search'}`; slide-in; Esc closes |
+| layout/side-panel.tsx | `SidePanel()`; also `PANEL_MS` (300), `overlayOpen()`, `isEditable(target)` | shell | 400px slot whose width animates 0 to 400px (the page shrinks, design.md 3.1); `ContactPanel` for `{kind:'contact'}` (pass `key={contactId}`), `SearchPanel` for `{kind:'search'}`; Esc closes. While closing, the last panel stays mounted and inert for 300ms with a frozen `useApp()` value (same panel and version), so a `refresh()` right after a delete does not re-fetch the deleted contact |
 | today/today-page.tsx | `TodayPage()` | shell | uses `getToday`, `FollowUpRow` with `showContact` |
 | settings/first-run.tsx | `FirstRun()` | shell | shown by App while `settings === null`; Continue calls `saveSettings({ businessName, preset, theme: 'system' })` then `setView('today')` |
 | settings/settings-page.tsx | `SettingsPage()` | shell | name, type, appearance, export (`chooseCsvSavePath`, `exportContactsCsv(path, fieldLabels(preset))`), db path (`getDbPath`, `revealInFolder`) |
@@ -507,7 +550,7 @@ EmptyState({ icon: LucideIcon; title: ReactNode; description?: ReactNode; action
 | followups/followup-row.tsx | `FollowUpRow({ task: Task; showContact?: boolean; onChange: () => void })` | followups | checkbox calls `setTaskDone`, toast with Undo, then `onChange()`; contact chip opens `openContact(task.contactId, 'followups')` |
 | followups/contact-followups.tsx | `ContactFollowUps({ contactId: number; tasks: Task[]; onChange: () => void })` | followups | add row (title, due quick picks, date input; default Tomorrow) plus list |
 | followups/followups-page.tsx | `FollowUpsPage()` | followups | Open or Done; Open grouped Overdue, Today, Next 7 days, Later |
-| search/search-panel.tsx | `SearchPanel()` | followups | input "Type anything...", groups `{preset.many}` and Follow-ups, max 8 each, arrows, Enter, Esc (`closePanel()`) |
+| search/search-panel.tsx | `SearchPanel()`; also `SEARCH_DEBOUNCE_MS` (120) | followups | input "Type anything...", groups `{preset.many}` and Follow-ups, max 8 each, arrows, Enter, Esc (`closePanel()`); "Recent customers" before typing |
 
 Cross-owner imports (allowed, read the props above): App imports every page,
 `SidePanel` imports `ContactPanel` and `SearchPanel`, `ContactPanel` and
@@ -548,8 +591,13 @@ optional `ViewBar`, then a scrolling body (`min-h-0 flex-1 overflow-auto`).
 ## 15. Keyboard
 
 Global (App.tsx): Ctrl+K and `/` (when not typing in a field) call
-`openSearch()`; Ctrl+N calls `openQuickAdd()`. Esc: the open dialog or menu
-handles it first (Radix), otherwise `SidePanel` calls `closePanel()`. Tables:
+`openSearch()`; Ctrl+N calls `openQuickAdd()` (always `preventDefault`, so the
+webview never opens a new window). None of them fire while a dialog or menu is
+open. Esc: the open dialog or menu handles it first (Radix), otherwise
+`SidePanel` calls `closePanel()`. Esc in an input inside the contact panel only
+blurs the field (inline edit and the composer cancel themselves and mark the
+event handled with `preventDefault`); in the search input it closes the panel.
+`RecordPage` has its own Esc listener that returns to the side panel. Tables:
 Up and Down move the selection, Enter opens it. Dialogs: Enter saves,
 Ctrl+Enter saves and continues (quick add).
 
@@ -559,3 +607,20 @@ Ctrl+Enter saves and continues (quick add).
 - Outside Tauri every API call goes to `mockInvoke`, so component tests exercise the mock. Until the mock is done it rejects with `mock not implemented: <cmd>`; tests that need data can `vi.mock('@/lib/api', ...)` or wrap in `AppContext.Provider` with a fake value.
 - Available: `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`.
 - Rust tests use `db::open_in_memory()` or a `tempfile` database.
+
+Integration note, test helpers (test-only files are type-checked by `tsc -b` but
+never bundled):
+- `src/lib/mock-backend.ts`: `resetMock(seed = false)` empties the mock (settings
+  null, so the first-run screen shows) or loads the demo boutique from
+  `seed.ts`; `reloadMock()` forgets the in-memory state as a page load would.
+  State is kept in localStorage under `counter-mock-db` (`MOCK_STORAGE_KEY`). In a
+  browser, `?fresh` in the URL starts empty once and is then removed from the
+  address bar. jsdom storage starts empty, so a component test that calls the API
+  without `resetMock()` gets the seed; each test file has its own mock instance.
+- Fake `useApp()` values: `components/layout/fake-app.ts` (`fakeApp`,
+  `installResizeObserver` for jsdom, which has no ResizeObserver),
+  `components/contacts/test-helpers.tsx` and `components/followups/test-utils.tsx`.
+- `src/App.smoke.test.tsx` renders `<ThemeProvider><App /></ThemeProvider>` on the
+  mock and walks the prd.md section 5 flows: first run with Clinic, quick add,
+  the duplicate phone, logging a visit, a follow-up due today on Today and
+  ticking it, an overdue follow-up in red, and table search.

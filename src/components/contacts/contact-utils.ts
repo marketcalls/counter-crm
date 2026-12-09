@@ -7,7 +7,7 @@ import { Calendar, Hash, Type, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { errorMessage, openExternal, type Contact, type ContactInput } from "@/lib/api";
-import { formatPhone, waLink, type DueTone } from "@/lib/format";
+import { formatPhone, waLink } from "@/lib/format";
 import type { FieldType } from "@/lib/presets";
 
 /** The editable part of a stored contact, ready for updateContact. */
@@ -51,14 +51,6 @@ export const FIELD_ICONS: Record<FieldType, LucideIcon> = {
   text: Type,
   number: Hash,
   date: Calendar,
-};
-
-/** Text colour for a due label (design.md 5.8). */
-export const DUE_TONE_CLASS: Record<DueTone, string> = {
-  overdue: "text-danger",
-  today: "text-warning",
-  soon: "text-text-tertiary",
-  later: "text-text-tertiary",
 };
 
 /** Opens the WhatsApp chat for a stored number (prd.md F10). Logs nothing. */

@@ -91,6 +91,12 @@ export function Timeline({
 
   const groups = useMemo(() => groupByDay(interactions), [interactions]);
 
+  /** Tell the parent, and bump the app version unless the parent passed refresh itself. */
+  function notify() {
+    onChange();
+    if (onChange !== refresh) refresh();
+  }
+
   async function log(e?: FormEvent) {
     e?.preventDefault();
     if (saving) return;
@@ -98,8 +104,7 @@ export function Timeline({
     try {
       await addInteraction(contactId, kind, note.trim());
       setNote("");
-      onChange();
-      refresh();
+      notify();
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -116,8 +121,7 @@ export function Timeline({
       await deleteInteraction(pendingDelete.id);
       setPendingDelete(null);
       toast.success("Entry deleted");
-      onChange();
-      refresh();
+      notify();
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {

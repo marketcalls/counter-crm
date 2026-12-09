@@ -345,13 +345,16 @@ describe("today buckets", () => {
     expect((await getToday()).counts.loggedToday).toBe(2);
   });
 
-  it("lists contacts not seen for 60 or more days, but not those never seen", async () => {
+  it("lists contacts not seen for 60 or more days, including old ones never logged", async () => {
     setNow(2026, 1, 1);
     const c61 = await createContact(input("Sixty one"));
     const c60 = await createContact(input("Sixty"));
     const c59 = await createContact(input("Fifty nine"));
     const back = await createContact(input("Came back"));
-    await createContact(input("Never logged"));
+    const never = await createContact(input("Never logged"));
+    // Added 10 days ago with nothing logged: not away long enough.
+    daysBeforeToday(10);
+    await createContact(input("New, never logged"));
 
     daysBeforeToday(61);
     await addInteraction(c61.id, "Visit", "");
@@ -365,7 +368,8 @@ describe("today buckets", () => {
     await addInteraction(back.id, "Visit", "");
 
     setNow(2026, 12, 9);
-    expect((await getToday()).notSeen.map((r) => r.id)).toEqual([c61.id, c60.id]);
+    // Longest unseen first: created on 1 Jan with nothing logged, then 61 and 60 days.
+    expect((await getToday()).notSeen.map((r) => r.id)).toEqual([never.id, c61.id, c60.id]);
   });
 
   it("keeps at most 5 not-seen contacts, oldest activity first, and the 5 newest as recent", async () => {

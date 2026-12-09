@@ -46,6 +46,7 @@ import type {
   ThemeChoice,
   Today,
 } from "./api";
+import { normalizePhone } from "./format";
 import { addDaysYmd, buildSeed, localRfc3339, localYmd } from "./seed";
 
 // ---- State -------------------------------------------------------------------------
@@ -237,16 +238,11 @@ function argFieldLabels(cmd: string, args: Args): [string, string][] {
 // ---- Rules shared with Rust ---------------------------------------------------------
 
 /**
- * prd.md F4, same as src-tauri/src/phone.rs:
- * keep digits; 10 digits get 91; 11 digits starting with 0 lose the 0 and get 91;
- * anything else is kept as is.
+ * prd.md F4, same as src-tauri/src/phone.rs: keep digits; 10 digits get 91;
+ * 11 digits starting with 0 lose the 0 and get 91; anything else is kept as is.
+ * One implementation for the whole frontend, in format.ts.
  */
-export function normalizePhone(raw: string): string {
-  const digits = raw.replace(/[^0-9]/g, "");
-  if (digits.length === 10) return `91${digits}`;
-  if (digits.length === 11 && digits.startsWith("0")) return `91${digits.slice(1)}`;
-  return digits;
-}
+export { normalizePhone };
 
 /** Current local time as RFC 3339 with offset, seconds precision (like db::now_rfc3339). */
 function now(): string {
@@ -577,13 +573,15 @@ function todayFor(data: MockDb, today: string): Today {
   const agg = aggregates(data);
   const rows = data.contacts.map((c) => toRow(c, agg));
   const recent = [...rows].sort((a, b) => cmp(b.createdAt, a.createdAt) || b.id - a.id).slice(0, 5);
-  // Last activity on a local date 60 or more days before today. The stamp is
-  // local, so its first 10 characters are that local date. Contacts with no
-  // activity at all are left out (contracts.md 5.1, prd.md F8).
+  // Last seen (last activity, or the created time for a contact with nothing
+  // logged) on a local date 60 or more days before today, longest unseen first.
+  // The stamp is local, so its first 10 characters are that local date. Same as
+  // db.rs: COALESCE(last_at, created_at) ASC, id ASC, at most 5 (contracts.md 5.1).
   const cutoff = addDaysYmd(today, -60);
+  const lastSeen = (r: ContactRow) => r.lastActivityAt ?? r.createdAt;
   const notSeen = rows
-    .filter((r) => r.lastActivityAt !== null && r.lastActivityAt.slice(0, 10) <= cutoff)
-    .sort((a, b) => cmp(a.lastActivityAt ?? "", b.lastActivityAt ?? "") || a.id - b.id)
+    .filter((r) => lastSeen(r).slice(0, 10) <= cutoff)
+    .sort((a, b) => cmp(lastSeen(a), lastSeen(b)) || a.id - b.id)
     .slice(0, 5);
 
   return {

@@ -86,7 +86,10 @@ export type Today = {
   next7: Task[];
   /** Last 5 contacts by created date. */
   recent: ContactRow[];
-  /** Up to 5 contacts whose last activity is 60 or more days ago. */
+  /**
+   * Up to 5 contacts last seen 60 or more days ago: by last activity, or by
+   * created date when nothing was logged. Longest unseen first.
+   */
   notSeen: ContactRow[];
   counts: { open: number; overdue: number; loggedToday: number; contacts: number };
 };
