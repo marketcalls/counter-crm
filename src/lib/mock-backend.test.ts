@@ -10,9 +10,12 @@ import {
   getContact,
   getDbPath,
   getSettings,
+  getSampleInfo,
   getToday,
   listContacts,
   listTasks,
+  loadSampleData,
+  removeSampleData,
   saveSettings,
   search,
   setTaskDone,
@@ -21,9 +24,19 @@ import {
   type ContactInput,
 } from "./api";
 import { isValidYmd } from "./format";
-import { MOCK_STORAGE_KEY, mockInvoke, normalizePhone, reloadMock, resetMock, type MockDb } from "./mock-backend";
-import { PRESETS } from "./presets";
-import { addDaysYmd, buildSeed, localYmd } from "./seed";
+import {
+  MOCK_STORAGE_KEY,
+  buildSeed,
+  loadSampleSet,
+  mockInvoke,
+  normalizePhone,
+  reloadMock,
+  resetMock,
+  type MockDb,
+} from "./mock-backend";
+import { PRESET_ORDER, PRESETS } from "./presets";
+import { SAMPLES, type SampleContact, type SampleDataset } from "./samples";
+import { addDaysYmd, localRfc3339, localYmd } from "./seed";
 
 // All tests run on a fixed local clock: Wednesday 9 December 2026, 10:30.
 const TODAY = "2026-12-09";
@@ -513,7 +526,9 @@ describe("timestamps", () => {
 describe("seed, storage and the ?fresh flag", () => {
   it("builds the demo boutique relative to today", async () => {
     resetMock(true);
+    expect(SAMPLES.boutique.businessName).toBe("Rang Boutique");
     expect(await getSettings()).toEqual({ businessName: "Rang Boutique", preset: "boutique", theme: "system" });
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: 14 });
 
     const contacts = await listContacts();
     expect(contacts).toHaveLength(14);
@@ -566,6 +581,8 @@ describe("seed, storage and the ?fresh flag", () => {
     reloadMock();
     expect((await getSettings())?.businessName).toBe("Rang Boutique");
     expect(stored().contacts).toHaveLength(14);
+    expect(stored().sampleContactIds).toEqual(stored().contacts.map((c) => c.id));
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: 14 });
   });
 
   it("starts empty with ?fresh and drops the flag so a later reload keeps data", async () => {
@@ -590,5 +607,328 @@ describe("seed, storage and the ?fresh flag", () => {
     await createContact(input("Priya Sharma"));
     expect(await exportContactsCsv("counter-contacts-2026-12-09.csv", [["size", "Size"]])).toBe(2);
     expect(await getDbPath()).toContain(MOCK_STORAGE_KEY);
+  });
+});
+
+describe("sample data (contracts.md 17.4, 17.5 and 17.7)", () => {
+  // Loading runs on a fixed local clock: Tuesday 10 March 2026, 11:00.
+  const DAY = "2026-03-10";
+  const NOT_EMPTY = { code: "VALIDATION", message: "Sample data can only be added while the list is empty" };
+  const RFC3339_LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
+
+  /** The expected stamp for a local date and time, written as the backends write it. */
+  function localAt(ymd: string, hhmm: string): string {
+    const [y, m, d] = ymd.split("-").map(Number);
+    const [hour, minute] = hhmm.split(":").map(Number);
+    return localRfc3339(new Date(y, m - 1, d, hour, minute, 0));
+  }
+
+  /** Every timestamp in the stored state. */
+  function allStamps(data: MockDb): string[] {
+    return [
+      ...data.contacts.flatMap((c) => [c.createdAt, c.updatedAt]),
+      ...data.interactions.map((i) => i.at),
+      ...data.tasks.flatMap((t) => (t.doneAt ? [t.createdAt, t.doneAt] : [t.createdAt])),
+    ];
+  }
+
+  beforeEach(() => {
+    setNow(2026, 3, 10, 11, 0);
+    resetMock();
+  });
+
+  for (const preset of PRESET_ORDER) {
+    it(`fills every Today bucket for ${preset}`, async () => {
+      const set = SAMPLES[preset];
+      const n = set.contacts.length;
+      await saveSettings({ businessName: "My Own Shop", preset, theme: "light" });
+
+      expect(await loadSampleData(preset)).toEqual({ loaded: true, contacts: n });
+      expect(await getSampleInfo()).toEqual({ loaded: true, contacts: n });
+      // Loading a set never renames the business.
+      expect(await getSettings()).toEqual({ businessName: "My Own Shop", preset, theme: "light" });
+
+      const today = await getToday();
+      expect(today.date).toBe(DAY);
+      expect(today.overdue).toHaveLength(2);
+      expect(today.dueToday).toHaveLength(3);
+      expect(today.next7).toHaveLength(4);
+      expect(await listTasks("done")).toHaveLength(3);
+      expect(today.counts.overdue).toBe(2);
+      expect(today.counts.contacts).toBe(n);
+      expect(today.counts.loggedToday).toBeGreaterThanOrEqual(1);
+      expect(today.notSeen.length).toBeGreaterThanOrEqual(3);
+      expect(today.notSeen.length).toBeLessThanOrEqual(5);
+      expect(today.recent.some((r) => r.createdAt.slice(0, 10) === DAY)).toBe(true);
+      expect(today.recent[0].createdAt.slice(0, 10)).toBe(DAY);
+      expect([...today.overdue, ...today.dueToday, ...today.next7].every((t) => t.contactName !== "")).toBe(true);
+
+      const data = stored();
+      expect(data.contacts.map((c) => c.name)).toEqual(set.contacts.map((c) => c.name));
+      expect(data.contacts.map((c) => c.id)).toEqual(set.contacts.map((_, index) => index + 1));
+      expect(data.sampleContactIds).toEqual(data.contacts.map((c) => c.id));
+      expect(data.interactions).toHaveLength(set.contacts.reduce((sum, c) => sum + c.interactions.length, 0));
+      expect(data.tasks).toHaveLength(set.contacts.reduce((sum, c) => sum + c.tasks.length, 0));
+      const nowMs = Date.now();
+      for (const stamp of allStamps(data)) {
+        expect(stamp).toMatch(RFC3339_LOCAL);
+        // Local offset and whole seconds: reading it back and writing it again changes nothing.
+        expect(localRfc3339(new Date(stamp))).toBe(stamp);
+        expect(new Date(stamp).getTime()).toBeLessThanOrEqual(nowMs);
+      }
+    });
+
+    it(`cleans the ${preset} contacts exactly as create_contact does`, async () => {
+      const set = SAMPLES[preset];
+      for (const c of set.contacts) {
+        await createContact({ name: c.name, phone: c.phone, tags: c.tags, pinnedNote: c.pinnedNote, fields: c.fields });
+      }
+      const byHand = stored().contacts.map(({ name, phone, tags, pinnedNote, fields }) => ({
+        name,
+        phone,
+        tags,
+        pinnedNote,
+        fields,
+      }));
+      resetMock();
+      await loadSampleData(preset);
+      const loaded = stored().contacts.map(({ name, phone, tags, pinnedNote, fields }) => ({
+        name,
+        phone,
+        tags,
+        pinnedNote,
+        fields,
+      }));
+      expect(loaded).toEqual(byHand);
+      expect(loaded.every((c) => normalizePhone(c.phone) === c.phone)).toBe(true);
+      for (const c of loaded) expect(Object.keys(c.fields), c.name).toEqual(Object.keys(c.fields).sort());
+    });
+  }
+
+  it("dates every record from the load moment, in file order", async () => {
+    await loadSampleData("boutique");
+    const meera = await getContact(1);
+    expect(meera.contact.name).toBe("Meera Iyer");
+    expect(meera.contact.phone).toBe("919845011223");
+    expect(meera.contact.createdAt).toBe(localAt(addDaysYmd(DAY, -150), "11:20"));
+    expect(meera.contact.updatedAt).toBe(meera.contact.createdAt);
+    expect(meera.interactions.map((i) => [i.id, i.kind, i.at])).toEqual([
+      [3, "Visit", localAt(addDaysYmd(DAY, -1), "17:30")],
+      [2, "Call", localAt(addDaysYmd(DAY, -21), "11:15")],
+      [1, "Visit", localAt(addDaysYmd(DAY, -88), "12:10")],
+    ]);
+    expect(meera.tasks.map((t) => [t.id, t.title, t.dueDate, t.createdAt, t.doneAt])).toEqual([
+      [2, "Call when the saree fall and pico are ready", DAY, localAt(DAY, "09:00"), null],
+      [
+        1,
+        "Check blouse stitching status",
+        addDaysYmd(DAY, -2),
+        localAt(addDaysYmd(DAY, -21), "09:00"),
+        localAt(addDaysYmd(DAY, -1), "18:00"),
+      ],
+    ]);
+
+    // Anjali was added 140 days ago at 17:05, Aisha today at 10:45 (before 11:00, so kept).
+    expect((await getContact(2)).contact.createdAt).toBe(localAt(addDaysYmd(DAY, -140), "17:05"));
+    const aisha = await getContact(14);
+    expect(aisha.contact.name).toBe("Aisha Khan");
+    expect(aisha.contact.phone).toBe("");
+    expect(aisha.contact.createdAt).toBe(localAt(DAY, "10:45"));
+
+    // Divya's visit today is at 11:15, later than 11:00, so it is stamped now.
+    const divya = await getContact(10);
+    expect(divya.contact.name).toBe("Divya Menon");
+    expect(divya.interactions[0].at).toBe(localAt(DAY, "11:00"));
+    expect(divya.contact.lastActivityAt).toBe(localAt(DAY, "11:00"));
+  });
+
+  it("uses 10:00 when a contact has no createdTime", () => {
+    const contact = (name: string, createdDaysAgo: number): SampleContact => ({
+      name,
+      phone: "",
+      tags: [],
+      pinnedNote: "",
+      fields: {},
+      createdDaysAgo,
+      interactions: [],
+      tasks: [],
+    });
+    const set: SampleDataset = {
+      preset: "other",
+      businessName: "Test",
+      contacts: [contact("Old Friend", 30), contact("New Friend", 0)],
+    };
+    const empty = (): MockDb => ({
+      version: 1,
+      settings: null,
+      contacts: [],
+      interactions: [],
+      tasks: [],
+      sampleContactIds: [],
+    });
+
+    const data = empty();
+    expect(loadSampleSet(data, set, new Date(2026, 2, 10, 11, 0))).toEqual([1, 2]);
+    expect(data.contacts.map((c) => c.createdAt)).toEqual([localAt(addDaysYmd(DAY, -30), "10:00"), localAt(DAY, "10:00")]);
+
+    // Before 10:00 a contact added today is stamped with the load moment.
+    const early = empty();
+    loadSampleSet(early, set, new Date(2026, 2, 10, 8, 15, 42));
+    expect(early.contacts.map((c) => c.createdAt)).toEqual([
+      localAt(addDaysYmd(DAY, -30), "10:00"),
+      localRfc3339(new Date(2026, 2, 10, 8, 15, 42)),
+    ]);
+  });
+
+  it("stamps anything later than the load moment with the load moment (loading at 07:00)", async () => {
+    const at = setNow(2026, 3, 10, 7, 0, 30);
+    const nowStamp = localRfc3339(at);
+    expect(nowStamp.slice(0, 19)).toBe("2026-03-10T07:00:30");
+
+    await loadSampleData("boutique");
+    expect((await getContact(14)).contact.createdAt).toBe(nowStamp);
+    expect((await getContact(10)).interactions[0].at).toBe(nowStamp);
+    const meera = await getContact(1);
+    expect(meera.tasks[0].createdAt).toBe(nowStamp);
+    // Earlier days keep their own times.
+    expect(meera.contact.createdAt).toBe(localAt(addDaysYmd(DAY, -150), "11:20"));
+    expect(meera.interactions[0].at).toBe(localAt(addDaysYmd(DAY, -1), "17:30"));
+
+    for (const preset of PRESET_ORDER) {
+      resetMock();
+      await loadSampleData(preset);
+      const data = stored();
+      const stamps = allStamps(data);
+      expect(stamps.every((s) => new Date(s).getTime() <= at.getTime()), preset).toBe(true);
+      expect(stamps.filter((s) => s.slice(0, 10) === DAY).every((s) => s <= nowStamp), preset).toBe(true);
+      const today = await getToday();
+      expect(today.counts.loggedToday, preset).toBeGreaterThanOrEqual(1);
+      expect([today.overdue.length, today.dueToday.length, today.next7.length], preset).toEqual([2, 3, 4]);
+      expect(today.recent[0].createdAt.slice(0, 10), preset).toBe(DAY);
+    }
+  });
+
+  it("is refused once any contact exists, and the args are checked like serde", async () => {
+    await createContact(input("Meera Iyer"));
+    expect(await rejection(loadSampleData("boutique"))).toEqual(NOT_EMPTY);
+    expect(await listContacts()).toHaveLength(1);
+    expect(await getSampleInfo()).toEqual({ loaded: false, contacts: 0 });
+    expect(stored().sampleContactIds).toEqual([]);
+
+    // A second load is refused too and keeps the first one.
+    resetMock();
+    await loadSampleData("interior");
+    expect(await rejection(loadSampleData("clinic"))).toEqual(NOT_EMPTY);
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: SAMPLES.interior.contacts.length });
+    expect(await listContacts()).toHaveLength(SAMPLES.interior.contacts.length);
+
+    await expect(mockInvoke("load_sample_data", { preset: "bakery" })).rejects.toMatchObject({ code: "UNKNOWN" });
+    await expect(mockInvoke("load_sample_data", {})).rejects.toMatchObject({ code: "UNKNOWN" });
+  });
+
+  it("removes only the sample contacts, with their timeline and follow-ups", async () => {
+    const n = SAMPLES.clinic.contacts.length;
+    await loadSampleData("clinic");
+    const own = await createContact(input("Own Customer", "+1 415 555 0100"));
+    const ownVisit = await addInteraction(own.id, "Visit", "First visit");
+    const ownTask = await addTask(own.id, "Call back", addDaysYmd(DAY, 2));
+    // An entry the owner logs on a sample contact goes with that contact.
+    await addInteraction(1, "Note", "Logged by the owner");
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: n });
+
+    expect(await removeSampleData()).toBe(n);
+    expect((await listContacts()).map((r) => r.id)).toEqual([own.id]);
+    const detail = await getContact(own.id);
+    expect(detail.interactions.map((i) => i.id)).toEqual([ownVisit.id]);
+    expect(detail.tasks.map((t) => t.id)).toEqual([ownTask.id]);
+    expect((await listTasks("open")).map((t) => t.id)).toEqual([ownTask.id]);
+    expect(await listTasks("done")).toEqual([]);
+    expect(stored().interactions.map((i) => i.contactId)).toEqual([own.id]);
+    expect(stored().sampleContactIds).toEqual([]);
+    expect(await getSampleInfo()).toEqual({ loaded: false, contacts: 0 });
+    expect((await getToday()).counts).toEqual({ open: 1, overdue: 0, loggedToday: 1, contacts: 1 });
+
+    // Nothing left to remove, and the list is not empty, so no new load either.
+    expect(await removeSampleData()).toBe(0);
+    expect(await listContacts()).toHaveLength(1);
+    expect(await rejection(loadSampleData("clinic"))).toEqual(NOT_EMPTY);
+  });
+
+  it("never treats a contact the owner adds as sample data, even when it gets a freed id", async () => {
+    await loadSampleData("boutique");
+    // The last sample contact is deleted by hand, so the next contact gets its id again.
+    await deleteContact(14);
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: 13 });
+    const own = await createContact(input("Own Customer"));
+    expect(own.id).toBe(14);
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: 13 });
+
+    expect(await removeSampleData()).toBe(13);
+    expect((await listContacts()).map((r) => r.name)).toEqual(["Own Customer"]);
+  });
+
+  it("counts only the sample contacts that still exist after a manual delete", async () => {
+    const n = SAMPLES.grocery.contacts.length;
+    await loadSampleData("grocery");
+    const rows = await listContacts();
+    await deleteContact(rows[0].id);
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: n - 1 });
+
+    for (const r of rows.slice(1)) await deleteContact(r.id);
+    expect(await getSampleInfo()).toEqual({ loaded: false, contacts: 0 });
+    expect(await removeSampleData()).toBe(0);
+
+    // The list is empty again, so a set can be loaded again.
+    expect(await loadSampleData("other")).toEqual({ loaded: true, contacts: SAMPLES.other.contacts.length });
+  });
+
+  it("keeps the sample ids across a reload", async () => {
+    const n = SAMPLES.clinic.contacts.length;
+    const info = await loadSampleData("clinic");
+    expect(stored().sampleContactIds).toEqual(Array.from({ length: n }, (_, index) => index + 1));
+
+    reloadMock();
+    expect(await getSampleInfo()).toEqual(info);
+    expect(await removeSampleData()).toBe(n);
+
+    reloadMock();
+    expect(await listContacts()).toEqual([]);
+    expect(await getSampleInfo()).toEqual({ loaded: false, contacts: 0 });
+  });
+
+  it("reads state stored before sample data existed as having no sample contacts", async () => {
+    const c = await createContact(input("Meera Iyer"));
+    const old: Partial<MockDb> = stored();
+    delete old.sampleContactIds;
+    localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(old));
+
+    reloadMock();
+    expect(await getSampleInfo()).toEqual({ loaded: false, contacts: 0 });
+    expect(await removeSampleData()).toBe(0);
+    expect((await listContacts()).map((r) => r.id)).toEqual([c.id]);
+    expect(stored().sampleContactIds).toEqual([]);
+  });
+
+  it("seeds the preview with the boutique set through the same loader", async () => {
+    resetMock(true);
+    const seeded = stored();
+    expect(seeded.settings).toEqual({ businessName: SAMPLES.boutique.businessName, preset: "boutique", theme: "system" });
+    expect(await getSampleInfo()).toEqual({ loaded: true, contacts: SAMPLES.boutique.contacts.length });
+
+    resetMock();
+    await loadSampleData("boutique");
+    const loaded = stored();
+    expect(loaded.contacts).toEqual(seeded.contacts);
+    expect(loaded.interactions).toEqual(seeded.interactions);
+    expect(loaded.tasks).toEqual(seeded.tasks);
+    expect(loaded.sampleContactIds).toEqual(seeded.sampleContactIds);
+    expect(buildSeed(new Date())).toEqual(seeded);
+
+    // "Remove sample data" works in the preview and keeps the settings.
+    resetMock(true);
+    expect(await removeSampleData()).toBe(SAMPLES.boutique.contacts.length);
+    expect(await listContacts()).toEqual([]);
+    expect(await listTasks("open")).toEqual([]);
+    expect((await getSettings())?.businessName).toBe(SAMPLES.boutique.businessName);
   });
 });

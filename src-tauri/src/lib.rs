@@ -4,6 +4,7 @@ mod error;
 mod models;
 mod paths;
 mod phone;
+mod sample;
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
@@ -93,6 +94,9 @@ pub fn run() {
             commands::search,
             commands::export_contacts_csv,
             commands::get_db_path,
+            commands::load_sample_data,
+            commands::remove_sample_data,
+            commands::get_sample_info,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the application");

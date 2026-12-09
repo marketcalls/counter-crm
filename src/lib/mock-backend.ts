@@ -20,14 +20,23 @@
  *   - URL contains ?fresh: start empty (settings null, so the first-run screen
  *     shows). The flag is then removed from the address bar, so a later reload
  *     keeps whatever was entered.
- *   - otherwise stored state, if any, is used as is;
- *   - otherwise (storage empty or unreadable) the demo boutique from ./seed.ts.
+ *   - otherwise stored state, if any, is used as is (state stored before sample
+ *     data existed has no sampleContactIds and gets an empty list);
+ *   - otherwise (storage empty or unreadable) the demo seed: the business name of
+ *     SAMPLES.boutique, preset boutique, theme system, and SAMPLES.boutique loaded
+ *     through the same loader as load_sample_data (contracts.md 17.7), so
+ *     "Remove sample data" also works in the preview.
  * To get the demo data back in a browser, run
  * `localStorage.removeItem("counter-mock-db")` in the console and reload.
  *
- * For tests: resetMock() empties the state (resetMock(true) loads the seed);
- * reloadMock() forgets the in-memory state so the next call loads again as on a
- * page load.
+ * Sample data (contracts.md 17.4 and 17.5): load_sample_data, remove_sample_data
+ * and get_sample_info. The ids of the loaded sample contacts are kept in the
+ * state as sampleContactIds, the same list Rust keeps in the settings table
+ * under sample_contact_ids.
+ *
+ * For tests: resetMock() empties the state (resetMock(true) loads the demo
+ * seed); reloadMock() forgets the in-memory state so the next call loads again
+ * as on a page load.
  */
 
 import type {
@@ -39,6 +48,7 @@ import type {
   Interaction,
   InteractionKind,
   PresetKey,
+  SampleInfo,
   SearchResult,
   Settings,
   Task,
@@ -47,7 +57,8 @@ import type {
   Today,
 } from "./api";
 import { isValidYmd, normalizePhone } from "./format";
-import { addDaysYmd, buildSeed, localRfc3339, localYmd } from "./seed";
+import { SAMPLES, type SampleDataset } from "./samples";
+import { addDaysYmd, datedSample, localRfc3339, localYmd } from "./seed";
 
 // ---- State -------------------------------------------------------------------------
 
@@ -63,12 +74,18 @@ export interface MockDb {
   contacts: Contact[];
   interactions: Interaction[];
   tasks: StoredTask[];
+  /**
+   * Ids of the contacts added by the last sample load (Rust: the settings key
+   * sample_contact_ids). State stored before sample data existed has no such
+   * key; it is read as an empty list.
+   */
+  sampleContactIds: number[];
 }
 
 let db: MockDb | null = null;
 
 function emptyDb(): MockDb {
-  return { version: 1, settings: null, contacts: [], interactions: [], tasks: [] };
+  return { version: 1, settings: null, contacts: [], interactions: [], tasks: [], sampleContactIds: [] };
 }
 
 function readStored(): MockDb | null {
@@ -83,7 +100,9 @@ function readStored(): MockDb | null {
       Array.isArray(value.interactions) &&
       Array.isArray(value.tasks)
     ) {
-      return { ...emptyDb(), ...value } as MockDb;
+      const ids: unknown = value.sampleContactIds;
+      const sampleContactIds = Array.isArray(ids) ? ids.filter((id): id is number => Number.isInteger(id)) : [];
+      return { ...emptyDb(), ...value, sampleContactIds } as MockDb;
     }
     return null;
   } catch {
@@ -128,6 +147,19 @@ function state(): MockDb {
   db = buildSeed(new Date());
   persist();
   return db;
+}
+
+/**
+ * The demo seed of the browser preview (contracts.md 17.7), relative to `now`:
+ * settings { businessName: SAMPLES.boutique.businessName, preset: "boutique",
+ * theme: "system" } plus SAMPLES.boutique loaded through the sample loader, so
+ * its contacts count as sample data.
+ */
+export function buildSeed(now: Date = new Date()): MockDb {
+  const data = emptyDb();
+  data.settings = { businessName: SAMPLES.boutique.businessName, preset: "boutique", theme: "system" };
+  loadSampleSet(data, SAMPLES.boutique, now);
+  return data;
 }
 
 /** For tests: empties the mock (settings null), or loads the demo data when `seed` is true. */
@@ -285,10 +317,10 @@ function cleanInput(input: ContactInput): ContactInput {
   return { name, phone: normalizePhone(input.phone), tags, pinnedNote: input.pinnedNote.trim(), fields };
 }
 
-/** DUPLICATE_PHONE when another contact already has this (non-empty) number. */
-function assertPhoneFree(data: MockDb, phone: string, selfId: number | null): void {
+/** DUPLICATE_PHONE when another contact in `contacts` already has this (non-empty) number. */
+function assertPhoneFree(contacts: Contact[], phone: string, selfId: number | null): void {
   if (!phone) return;
-  const other = data.contacts.find((c) => c.phone === phone && c.id !== selfId);
+  const other = contacts.find((c) => c.phone === phone && c.id !== selfId);
   if (other) {
     const error: MockError = {
       code: "DUPLICATE_PHONE",
@@ -475,7 +507,7 @@ function getContact(id: number): ContactDetail {
 function createContact(input: ContactInput): Contact {
   const data = state();
   const clean = cleanInput(input);
-  assertPhoneFree(data, clean.phone, null);
+  assertPhoneFree(data.contacts, clean.phone, null);
   const stamp = now();
   const contact: Contact = { id: nextId(data.contacts), ...clean, createdAt: stamp, updatedAt: stamp };
   data.contacts.push(contact);
@@ -487,21 +519,32 @@ function updateContact(id: number, input: ContactInput): Contact {
   const data = state();
   const contact = findContact(data, id);
   const clean = cleanInput(input);
-  assertPhoneFree(data, clean.phone, id);
+  assertPhoneFree(data.contacts, clean.phone, id);
   Object.assign(contact, clean, { updatedAt: now() });
   persist();
   return toContact(contact);
 }
 
-/** Cascades to the contact's interactions and tasks (ON DELETE CASCADE). */
+/**
+ * Cascades to the contact's interactions and tasks (ON DELETE CASCADE). A
+ * deleted sample contact also leaves sampleContactIds: ids are max(id) + 1, so
+ * a freed id can be given to the next contact the owner adds, and that contact
+ * must never count as sample data.
+ */
 function deleteContact(id: number): null {
   const data = state();
   findContact(data, id);
-  data.contacts = data.contacts.filter((c) => c.id !== id);
-  data.interactions = data.interactions.filter((i) => i.contactId !== id);
-  data.tasks = data.tasks.filter((t) => t.contactId !== id);
+  removeContacts(data, new Set([id]));
   persist();
   return null;
+}
+
+/** Deletes these contacts with their timeline and follow-ups, and drops them from sampleContactIds. */
+function removeContacts(data: MockDb, ids: Set<number>): void {
+  data.contacts = data.contacts.filter((c) => !ids.has(c.id));
+  data.interactions = data.interactions.filter((i) => !ids.has(i.contactId));
+  data.tasks = data.tasks.filter((t) => !ids.has(t.contactId));
+  data.sampleContactIds = data.sampleContactIds.filter((id) => !ids.has(id));
 }
 
 function addInteraction(contactId: number, kind: InteractionKind, note: string): Interaction {
@@ -638,6 +681,86 @@ function getDbPath(): string {
   return `localStorage/${MOCK_STORAGE_KEY} (browser preview)`;
 }
 
+// ---- Sample data (contracts.md 17.4 and 17.5) ---------------------------------------------
+
+export const SAMPLE_NOT_EMPTY_MESSAGE = "Sample data can only be added while the list is empty";
+
+/**
+ * The loader shared by load_sample_data and the demo seed. Refuses with
+ * VALIDATION unless the contacts list is empty. Inserts the contacts of `set` in
+ * file order, each followed by its timeline entries and follow-ups in file
+ * order, dated for `now` by seed.ts datedSample. Name, phone, tags, pinned note
+ * and fields are cleaned (and the phone checked) exactly as create_contact does.
+ * Everything is built on copies and written at the end, like one transaction, so
+ * a failure leaves `data` untouched. The new contact ids replace
+ * sampleContactIds and are returned.
+ */
+export function loadSampleSet(data: MockDb, set: SampleDataset, now: Date): number[] {
+  if (data.contacts.length > 0) fail("VALIDATION", SAMPLE_NOT_EMPTY_MESSAGE);
+
+  const contacts = [...data.contacts];
+  const interactions = [...data.interactions];
+  const tasks = [...data.tasks];
+  // INTEGER PRIMARY KEY without AUTOINCREMENT: every insert takes max(id) + 1.
+  let contactId = nextId(contacts);
+  let interactionId = nextId(interactions);
+  let taskId = nextId(tasks);
+  const ids: number[] = [];
+
+  for (const record of datedSample(set, now)) {
+    const clean = cleanInput(record.input);
+    assertPhoneFree(contacts, clean.phone, null);
+    const id = contactId++;
+    contacts.push({ id, ...clean, createdAt: record.createdAt, updatedAt: record.createdAt });
+    ids.push(id);
+    for (const i of record.interactions) {
+      interactions.push({ id: interactionId++, contactId: id, kind: i.kind, note: i.note, at: i.at });
+    }
+    for (const t of record.tasks) {
+      tasks.push({ id: taskId++, contactId: id, ...t });
+    }
+  }
+
+  data.contacts = contacts;
+  data.interactions = interactions;
+  data.tasks = tasks;
+  data.sampleContactIds = ids;
+  return ids;
+}
+
+/** The sample ids that still exist; `loaded` is true when there is at least one. */
+function sampleInfo(data: MockDb): SampleInfo {
+  const existing = new Set(data.contacts.map((c) => c.id));
+  const contacts = data.sampleContactIds.filter((id) => existing.has(id)).length;
+  return { loaded: contacts > 0, contacts };
+}
+
+function loadSampleData(preset: PresetKey): SampleInfo {
+  const data = state();
+  loadSampleSet(data, SAMPLES[preset], new Date());
+  persist();
+  return sampleInfo(data);
+}
+
+/**
+ * Deletes the sample contacts that still exist (their timeline entries and
+ * follow-ups go with them) and clears the list. Contacts the owner added are
+ * never touched. Resolves to the number of contacts removed.
+ */
+function removeSampleData(): number {
+  const data = state();
+  const ids = new Set(data.sampleContactIds);
+  const removed = data.contacts.filter((c) => ids.has(c.id)).length;
+  removeContacts(data, ids);
+  data.sampleContactIds = [];
+  persist();
+  return removed;
+}
+
+function getSampleInfo(): SampleInfo {
+  return sampleInfo(state());
+}
+
 // ---- Entry point -------------------------------------------------------------------------------
 
 function dispatch(cmd: string, args: Args): unknown {
@@ -678,6 +801,12 @@ function dispatch(cmd: string, args: Args): unknown {
       return exportContactsCsv(argString(cmd, args, "path"), argFieldLabels(cmd, args));
     case "get_db_path":
       return getDbPath();
+    case "load_sample_data":
+      return loadSampleData(argOneOf(cmd, args, "preset", PRESET_KEYS));
+    case "remove_sample_data":
+      return removeSampleData();
+    case "get_sample_info":
+      return getSampleInfo();
     default:
       return fail("UNKNOWN", `Unknown command: ${cmd}`);
   }

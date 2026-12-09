@@ -219,3 +219,13 @@ pub struct SearchResult {
     /// At most 8, matched on title.
     pub tasks: Vec<Task>,
 }
+
+/// TS: `{ loaded: boolean; contacts: number }` (contracts.md section 17.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SampleInfo {
+    /// `contacts > 0`.
+    pub loaded: bool,
+    /// How many of the loaded sample contacts still exist.
+    pub contacts: i64,
+}

@@ -3,19 +3,20 @@
 //! Argument names are snake_case here; Tauri maps them from the camelCase keys
 //! the frontend sends (`contactId` to `contact_id`, `fieldLabels` to `field_labels`).
 //! Every command returns `Result<T, AppError>` and is a thin wrapper that locks
-//! the connection and calls the matching function in `db.rs`.
+//! the connection and calls the matching function in `db.rs` (or `sample.rs` for
+//! the sample data commands).
 
 use std::path::Path;
 
 use tauri::State;
 
 use crate::AppState;
-use crate::db;
 use crate::error::AppResult;
 use crate::models::{
-    Contact, ContactDetail, ContactInput, ContactRow, Interaction, InteractionKind, SearchResult,
-    Settings, Task, TaskStatus, Today,
+    Contact, ContactDetail, ContactInput, ContactRow, Interaction, InteractionKind, PresetKey,
+    SampleInfo, SearchResult, Settings, Task, TaskStatus, Today,
 };
+use crate::{db, sample};
 
 /// `null` until first-run setup has been saved.
 #[tauri::command]
@@ -126,4 +127,23 @@ pub fn export_contacts_csv(
 #[tauri::command]
 pub fn get_db_path(state: State<'_, AppState>) -> AppResult<String> {
     Ok(state.db_path.to_string_lossy().into_owned())
+}
+
+/// Adds the sample set for `preset`, dated from `chrono::Local::now()`. VALIDATION
+/// unless the contacts list is empty (contracts.md section 17).
+#[tauri::command]
+pub fn load_sample_data(state: State<'_, AppState>, preset: PresetKey) -> AppResult<SampleInfo> {
+    sample::load_sample(&state.conn(), preset, chrono::Local::now())
+}
+
+/// Deletes the sample contacts with their timeline and follow-ups. Returns how
+/// many contacts were removed; the owner's own contacts are never touched.
+#[tauri::command]
+pub fn remove_sample_data(state: State<'_, AppState>) -> AppResult<i64> {
+    sample::remove_sample(&state.conn())
+}
+
+#[tauri::command]
+pub fn get_sample_info(state: State<'_, AppState>) -> AppResult<SampleInfo> {
+    sample::sample_info(&state.conn())
 }

@@ -1,8 +1,28 @@
-import { Download, FolderOpen, Monitor, Moon, Settings as SettingsIcon, Sun, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  DatabasePlus,
+  Download,
+  FolderOpen,
+  Monitor,
+  Moon,
+  Settings as SettingsIcon,
+  Sun,
+  Trash,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useId, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { TopBar } from "@/components/layout/top-bar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -11,27 +31,32 @@ import {
   errorMessage,
   exportContactsCsv,
   getDbPath,
+  getSampleInfo,
+  getToday,
   isTauri,
   revealInFolder,
   toAppError,
   type PresetKey,
+  type SampleInfo,
   type Settings,
   type ThemeChoice,
 } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { countLabel, todayLocal } from "@/lib/format";
 import { fieldLabels, PRESETS } from "@/lib/presets";
+import { cn } from "@/lib/utils";
 
 import { BUSINESS_NAME_MAX } from "./first-run";
 import { PresetPicker } from "./preset-picker";
+import { sampleCount, useSampleData } from "./sample-data";
 import { THEME_LABELS, THEME_ORDER, useThemeChoice } from "./use-theme-choice";
 
 const THEME_ICONS: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
 
 /**
  * Settings page (prd.md F13, design.md section 6): one column, max 640px, with
- * Business (name and type), Appearance (Light, Dark, System) and Data (export
- * to CSV, database location).
+ * Business (name and type), Appearance (Light, Dark, System) and Data (sample
+ * data, export to CSV, database location).
  */
 export function SettingsPage() {
   const { settings } = useApp();
@@ -275,6 +300,8 @@ function DataSection() {
 
   return (
     <Section title="Data" description="Everything is stored on this computer. Nothing is sent anywhere.">
+      <SampleDataRow />
+
       <DataRow
         title={`Export ${many}`}
         description={`Save every ${preset.one.toLowerCase()} to a CSV file that opens in Excel.`}
@@ -315,5 +342,142 @@ function DataSection() {
         </div>
       </DataRow>
     </Section>
+  );
+}
+
+/** What the sample data card needs: the sample info and how many contacts the list has. */
+type SampleStatus = { info: SampleInfo; contacts: number };
+
+/**
+ * The "Sample data" card (contracts.md 17.6). Three states: sample contacts
+ * are in the list (Remove, with an in-app confirm); the list is empty (Load);
+ * or the owner already has contacts of their own (Load disabled, with the
+ * reason). Its buttons are disabled while any sample data action runs.
+ */
+function SampleDataRow() {
+  const { preset, version } = useApp();
+  const { working, load, remove } = useSampleData();
+  const [status, setStatus] = useState<SampleStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  // The count the confirm dialog names, kept while it closes after the removal.
+  const [confirmCount, setConfirmCount] = useState(0);
+  const noteId = useId();
+
+  useEffect(() => {
+    let cancelled = false;
+    // Today's counts carry the number of contacts without fetching every row.
+    Promise.all([getSampleInfo(), getToday()])
+      .then(([info, today]) => {
+        if (cancelled) return;
+        setStatus({ info, contacts: today.counts.contacts });
+        setError(null);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errorMessage(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [version]);
+
+  const many = preset.many.toLowerCase();
+
+  const loadSamples = async () => {
+    const info = await load(preset.key);
+    // Show the new state at once; the refresh that follows confirms it.
+    if (info) setStatus({ info, contacts: info.contacts });
+  };
+
+  const confirmRemove = async (e: MouseEvent) => {
+    // Keep the dialog open, its buttons disabled, until the removal is done.
+    e.preventDefault();
+    const removed = await remove();
+    if (removed === null) return;
+    setConfirmOpen(false);
+    setStatus((prev) =>
+      prev ? { info: { loaded: false, contacts: 0 }, contacts: Math.max(0, prev.contacts - removed) } : prev,
+    );
+  };
+
+  let description: string;
+  let body: ReactNode;
+  if (status?.info.loaded) {
+    const n = status.info.contacts;
+    description = `${sampleCount(n, preset)} ${n === 1 ? "is" : "are"} in your list. Remove them when you are ready to start for real.`;
+    body = (
+      <div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={working}
+          onClick={() => {
+            setConfirmCount(n);
+            setConfirmOpen(true);
+          }}
+        >
+          <Trash strokeWidth={2} aria-hidden />
+          Remove sample data
+        </Button>
+      </div>
+    );
+  } else {
+    description = `Add sample ${many} with timeline entries and follow-ups so you can look around first. You can remove them again here.`;
+    if (!status) {
+      body = <span className="text-sm text-text-tertiary">{error ?? "Checking your list"}</span>;
+    } else {
+      const listEmpty = status.contacts === 0;
+      body = (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!listEmpty || working}
+            aria-describedby={listEmpty ? undefined : noteId}
+            onClick={() => void loadSamples()}
+          >
+            <DatabasePlus strokeWidth={2} aria-hidden />
+            Load sample data
+          </Button>
+          {!listEmpty && (
+            <p id={noteId} className="text-sm text-text-tertiary">
+              Sample data can only be added while your list is empty.
+            </p>
+          )}
+        </div>
+      );
+    }
+  }
+
+  return (
+    <DataRow title="Sample data" description={description}>
+      {body}
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (!working) setConfirmOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove sample data?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`This deletes the ${sampleCount(confirmCount, preset)} with their timeline entries and follow-ups, including any you added to them. ${preset.many} you added yourself stay.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={working}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive-solid"
+              className={cn(working && "opacity-70")}
+              disabled={working}
+              onClick={(e) => void confirmRemove(e)}
+            >
+              Remove sample data
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </DataRow>
   );
 }

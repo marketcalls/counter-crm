@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { FollowUpRow } from "@/components/followups/followup-row";
 import { IconButton } from "@/components/layout/icon-button";
 import { TopBar } from "@/components/layout/top-bar";
+import { AddSampleDataButton } from "@/components/settings/sample-data";
 import { Button } from "@/components/ui/button";
 import { CountBadge, EntityChip } from "@/components/ui/chips";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -45,8 +46,9 @@ export function notSeenLabel(contact: Pick<ContactRow, "lastActivityAt" | "creat
 /**
  * Today screen (prd.md F8, design.md section 6): the default screen. KPI row,
  * then follow-ups (Overdue, Today, Next 7 days) on the left and Recently added
- * and Not seen in 60 days on the right. Re-fetches on every refresh() and when
- * the local date changes while the app stays open.
+ * and Not seen in 60 days on the right. With no contacts at all, a card under
+ * the greeting offers "Add sample data" (contracts.md 17.6). Re-fetches on
+ * every refresh() and when the local date changes while the app stays open.
  */
 export function TodayPage() {
   const { version, refresh, preset, openContact, openQuickAdd, setView } = useApp();
@@ -117,6 +119,8 @@ export function TodayPage() {
                 {daySummary(data.dueToday.length, data.counts.overdue)}
               </p>
             </div>
+
+            {data.counts.contacts === 0 && <EmptyListCard one={one} many={many} />}
 
             <div className="grid grid-cols-2 gap-3 @min-[560px]:grid-cols-4">
               <Kpi label="Open follow-ups" value={data.counts.open} onClick={() => setView("followups")} />
@@ -196,6 +200,27 @@ export function TodayPage() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Shown while there are no contacts at all: start with one of your own, or look around with sample data. */
+function EmptyListCard({ one, many }: { one: string; many: string }) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border border-border px-3 py-2.5"
+    >
+      <div className="min-w-[240px] flex-1">
+        <h3 id={id} className="text-base font-semibold">
+          Your list is empty
+        </h3>
+        <p className="text-text-tertiary">
+          Add your first {one}, or add sample {many} to look around first. You can remove them later in Settings.
+        </p>
+      </div>
+      <AddSampleDataButton />
+    </section>
   );
 }
 

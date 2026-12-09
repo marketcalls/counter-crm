@@ -13,7 +13,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone};
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 
 use crate::error::{AppError, AppResult};
@@ -113,9 +113,17 @@ pub fn migrate(conn: &Connection) -> AppResult<()> {
 }
 
 /// Current local time as RFC 3339 with offset, for `created_at`, `at` and `done_at`.
-/// Whole seconds keep every stored timestamp the same length, so they sort as text.
 pub fn now_rfc3339() -> String {
-    chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+    rfc3339(&chrono::Local::now())
+}
+
+/// A stored timestamp: RFC 3339 with the zone's offset. Whole seconds keep every
+/// stored timestamp the same length, so they sort as text.
+pub(crate) fn rfc3339<Tz: TimeZone>(at: &DateTime<Tz>) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
+    at.to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
 }
 
 // ---- settings ---------------------------------------------------------------
@@ -159,17 +167,69 @@ pub fn save_settings(conn: &Connection, settings: &Settings) -> AppResult<Settin
     }
 
     let tx = conn.unchecked_transaction()?;
-    {
-        let mut upsert = tx.prepare_cached(
-            "INSERT INTO settings (key, value) VALUES (?1, ?2)
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        )?;
-        upsert.execute(params![KEY_BUSINESS_NAME, business_name])?;
-        upsert.execute(params![KEY_PRESET, settings.preset.as_str()])?;
-        upsert.execute(params![KEY_THEME, settings.theme.as_str()])?;
-    }
+    put_setting(&tx, KEY_BUSINESS_NAME, &business_name)?;
+    put_setting(&tx, KEY_PRESET, settings.preset.as_str())?;
+    put_setting(&tx, KEY_THEME, settings.theme.as_str())?;
     tx.commit()?;
     Ok(Settings { business_name, preset: settings.preset, theme: settings.theme })
+}
+
+fn setting_value(conn: &Connection, key: &str) -> AppResult<Option<String>> {
+    let value = conn
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0))
+        .optional()?;
+    Ok(value)
+}
+
+fn put_setting(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
+    conn.prepare_cached(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )?
+    .execute(params![key, value])?;
+    Ok(())
+}
+
+// ---- settings: sample contact ids (contracts.md section 17.4) -----------------
+
+/// Ids of the contacts added by the last sample load, as a JSON array of numbers.
+const KEY_SAMPLE_CONTACT_IDS: &str = "sample_contact_ids";
+
+/// The sample contact ids still recorded; empty when no set is loaded. An
+/// unreadable value (never written by this app) counts as none, so it cannot
+/// make the owner's own contacts look like samples.
+pub(crate) fn sample_contact_ids(conn: &Connection) -> AppResult<Vec<i64>> {
+    let Some(text) = setting_value(conn, KEY_SAMPLE_CONTACT_IDS)? else {
+        return Ok(Vec::new());
+    };
+    match serde_json::from_str::<Vec<i64>>(&text) {
+        Ok(ids) => Ok(ids),
+        Err(e) => {
+            log::warn!("unreadable {KEY_SAMPLE_CONTACT_IDS} setting: {e}");
+            Ok(Vec::new())
+        }
+    }
+}
+
+/// Records `ids` as the sample contacts; an empty list removes the key.
+pub(crate) fn set_sample_contact_ids(conn: &Connection, ids: &[i64]) -> AppResult<()> {
+    if ids.is_empty() {
+        conn.execute("DELETE FROM settings WHERE key = ?1", [KEY_SAMPLE_CONTACT_IDS])?;
+        return Ok(());
+    }
+    put_setting(conn, KEY_SAMPLE_CONTACT_IDS, &serde_json::to_string(ids)?)
+}
+
+/// Drops a deleted contact from the sample list. SQLite hands the highest id out
+/// again once that row is gone, so without this a contact the owner adds after
+/// deleting the newest sample contact would be counted, and removed, as a sample.
+fn forget_sample_contact(conn: &Connection, id: i64) -> AppResult<()> {
+    let ids = sample_contact_ids(conn)?;
+    if ids.contains(&id) {
+        let kept: Vec<i64> = ids.into_iter().filter(|&i| i != id).collect();
+        set_sample_contact_ids(conn, &kept)?;
+    }
+    Ok(())
 }
 
 // ---- contacts: storage format -------------------------------------------------
@@ -429,9 +489,17 @@ pub fn get_contact(conn: &Connection, id: i64) -> AppResult<ContactDetail> {
 }
 
 pub fn create_contact(conn: &Connection, input: &ContactInput) -> AppResult<Contact> {
+    insert_contact(conn, input, &now_rfc3339())
+}
+
+/// Cleans `input` (trimmed name, normalised phone, cleaned tags, trimmed pinned
+/// note, empty field values dropped), refuses a phone another contact has, and
+/// stores the contact with `created_at = updated_at = stamp`. `create_contact`
+/// and the sample loader both come through here, so a sample contact is stored
+/// exactly like one added in the app.
+pub(crate) fn insert_contact(conn: &Connection, input: &ContactInput, stamp: &str) -> AppResult<Contact> {
     let clean = clean_contact(input)?;
     ensure_phone_free(conn, &clean.phone, None)?;
-    let now = now_rfc3339();
     conn.execute(
         "INSERT INTO contacts (name, phone, tags, pinned_note, fields, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
@@ -441,7 +509,7 @@ pub fn create_contact(conn: &Connection, input: &ContactInput) -> AppResult<Cont
             join_tags(&clean.tags),
             clean.pinned_note,
             serde_json::to_string(&clean.fields)?,
-            now,
+            stamp,
         ],
     )?;
     Ok(Contact {
@@ -451,8 +519,8 @@ pub fn create_contact(conn: &Connection, input: &ContactInput) -> AppResult<Cont
         tags: clean.tags,
         pinned_note: clean.pinned_note,
         fields: clean.fields,
-        created_at: now.clone(),
-        updated_at: now,
+        created_at: stamp.to_string(),
+        updated_at: stamp.to_string(),
     })
 }
 
@@ -493,11 +561,15 @@ pub fn update_contact(conn: &Connection, id: i64, input: &ContactInput) -> AppRe
 }
 
 /// Deletes the contact; its interactions and tasks go with it (ON DELETE CASCADE).
+/// A sample contact also leaves the sample list.
 pub fn delete_contact(conn: &Connection, id: i64) -> AppResult<()> {
-    let deleted = conn.execute("DELETE FROM contacts WHERE id = ?1", [id])?;
+    let tx = conn.unchecked_transaction()?;
+    let deleted = tx.execute("DELETE FROM contacts WHERE id = ?1", [id])?;
     if deleted == 0 {
         return Err(contact_not_found());
     }
+    forget_sample_contact(&tx, id)?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -524,13 +596,24 @@ pub fn add_interaction(
     note: &str,
 ) -> AppResult<Interaction> {
     ensure_contact_exists(conn, contact_id)?;
+    insert_interaction(conn, contact_id, kind, note, &now_rfc3339())
+}
+
+/// Stores a timeline entry at `at` with the note trimmed. The caller makes sure
+/// the contact exists. Shared by `add_interaction` and the sample loader.
+pub(crate) fn insert_interaction(
+    conn: &Connection,
+    contact_id: i64,
+    kind: InteractionKind,
+    note: &str,
+    at: &str,
+) -> AppResult<Interaction> {
     let note = note.trim().to_string();
-    let at = now_rfc3339();
     conn.execute(
         "INSERT INTO interactions (contact_id, kind, note, at) VALUES (?1, ?2, ?3, ?4)",
         params![contact_id, kind.as_str(), note, at],
     )?;
-    Ok(Interaction { id: conn.last_insert_rowid(), contact_id, kind, note, at })
+    Ok(Interaction { id: conn.last_insert_rowid(), contact_id, kind, note, at: at.to_string() })
 }
 
 pub fn delete_interaction(conn: &Connection, id: i64) -> AppResult<()> {
@@ -592,20 +675,41 @@ fn parse_due_date(text: &str) -> Option<NaiveDate> {
     parse_ymd(text).filter(|d| (1900..=2999).contains(&d.year()))
 }
 
-pub fn add_task(conn: &Connection, contact_id: i64, title: &str, due_date: &str) -> AppResult<Task> {
+/// A follow-up title as stored: trimmed and not empty.
+pub(crate) fn clean_title(title: &str) -> AppResult<&str> {
     let title = title.trim();
     if title.is_empty() {
         return Err(AppError::Validation("Title is required".into()));
     }
+    Ok(title)
+}
+
+pub fn add_task(conn: &Connection, contact_id: i64, title: &str, due_date: &str) -> AppResult<Task> {
+    let title = clean_title(title)?;
     let due = parse_due_date(due_date.trim())
         .ok_or_else(|| AppError::Validation("Due date is invalid".into()))?;
     ensure_contact_exists(conn, contact_id)?;
+    let id = insert_task(conn, contact_id, title, due, &now_rfc3339(), None)?;
+    get_task(conn, id)
+}
+
+/// Stores a follow-up and returns its id. `title` comes from `clean_title` and
+/// the caller makes sure the contact exists. Shared by `add_task` and the
+/// sample loader, which also writes done ones.
+pub(crate) fn insert_task(
+    conn: &Connection,
+    contact_id: i64,
+    title: &str,
+    due: NaiveDate,
+    created_at: &str,
+    done_at: Option<&str>,
+) -> AppResult<i64> {
     conn.execute(
         "INSERT INTO tasks (contact_id, title, due_date, done_at, created_at)
-         VALUES (?1, ?2, ?3, NULL, ?4)",
-        params![contact_id, title, ymd(due), now_rfc3339()],
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![contact_id, title, ymd(due), done_at, created_at],
     )?;
-    get_task(conn, conn.last_insert_rowid())
+    Ok(conn.last_insert_rowid())
 }
 
 fn get_task(conn: &Connection, id: i64) -> AppResult<Task> {

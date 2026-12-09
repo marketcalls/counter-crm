@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { TopBar } from "@/components/layout/top-bar";
 import { ViewBar } from "@/components/layout/view-bar";
+import { AddSampleDataButton } from "@/components/settings/sample-data";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,6 +41,8 @@ const TABLE_MENUS = "[role=menu], [role=menuitem], [aria-haspopup]";
  * Contacts page (prd.md F3, design.md 5.3): top bar with Create, view bar with
  * the count, tag quick filters and search, then the record table. Up and Down
  * move the selection, Enter opens it, clicking a name opens the side panel.
+ * With no contacts at all the empty state also offers "Add sample data"
+ * (contracts.md 17.6); a filter that matches nothing does not.
  */
 export function ContactsPage() {
   const { preset, version, panel, openQuickAdd, openContact } = useApp();
@@ -250,10 +253,13 @@ export function ContactsPage() {
         title={`No ${many} yet`}
         description="Add your first one."
         action={
-          <Button size="sm" onClick={() => openQuickAdd()}>
-            <Plus />
-            New {one}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button size="sm" onClick={() => openQuickAdd()}>
+              <Plus />
+              New {one}
+            </Button>
+            <AddSampleDataButton />
+          </div>
         }
       />
     );
