@@ -343,6 +343,12 @@ struct ContactFilter {
     text: Option<String>,
     /// Digits of the query, only when the query looks like a phone number
     /// (has digits and no letters), so "Flat 4B" does not match every phone with a 4.
+    /// Leading zeros are dropped: a saved Indian number loses its trunk 0
+    /// (`098450 11223` is stored as `919845011223`), so a query typed in that
+    /// local form, or just `0984`, must still match. Without the zeros the needle
+    /// is a suffix of the typed digits, so every phone the typed digits would
+    /// match (such as the landline `0802345`) still matches. A query of only
+    /// zeros keeps them.
     digits: Option<String>,
     /// Lower-cased tag that must be present exactly.
     tag: Option<String>,
@@ -356,7 +362,12 @@ impl ContactFilter {
                 return None;
             }
             let digits: String = q.chars().filter(char::is_ascii_digit).collect();
-            (!digits.is_empty()).then_some(digits)
+            let without_trunk = digits.trim_start_matches('0');
+            if without_trunk.is_empty() {
+                (!digits.is_empty()).then_some(digits)
+            } else {
+                Some(without_trunk.to_string())
+            }
         });
         Self {
             text: query.map(str::to_lowercase),
@@ -387,7 +398,7 @@ impl ContactFilter {
 }
 
 /// The contacts table. `query` matches name, tags, field values (case-insensitive
-/// substring) and phone digits; `tag` keeps contacts carrying that tag exactly
+/// substring) and phone digits (leading zeros of the query ignored); `tag` keeps contacts carrying that tag exactly
 /// (case-insensitive). Empty strings mean no filter.
 pub fn list_contacts(
     conn: &Connection,
@@ -718,6 +729,20 @@ pub fn format_phone(digits: &str) -> String {
     format!("+{digits}")
 }
 
+/// Phone for the CSV export, shown in Excel exactly as in the app. Excel reads a
+/// plain `+` followed by digits as a number: the plus is dropped, long numbers
+/// turn into `4.42E+11` and a leading 0 is lost, so `+14155550100` and `+0802345`
+/// are written as Excel's text form `="+14155550100"`. The spaced Indian form
+/// `+91 98450 11223` already stays text in Excel and is written as is. A stored
+/// value that is not all digits (never written by the app) is passed through.
+fn csv_phone(digits: &str) -> String {
+    let shown = format_phone(digits);
+    if shown.is_empty() || shown.contains(' ') || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return shown;
+    }
+    format!("=\"{shown}\"")
+}
+
 /// `2026-12-09T10:15:00+05:30` becomes `2026-12-09 10:15`, which Excel reads as
 /// a date and time. Anything unparseable is written as stored.
 fn csv_time(stamp: &str) -> String {
@@ -729,6 +754,7 @@ fn csv_time(stamp: &str) -> String {
 /// Writes every contact, in the contacts table order, as UTF-8 with a BOM so
 /// Excel shows the rupee sign and Indian names correctly. Columns: Name, Phone,
 /// Tags, Pinned note, one per `field_labels` entry, Created, Last activity.
+/// The phone is written so Excel keeps it as text (see `csv_phone`).
 /// Returns the number of contact rows written.
 pub fn export_contacts_csv(
     conn: &Connection,
@@ -754,7 +780,7 @@ pub fn export_contacts_csv(
 
     for row in &rows {
         let c = &row.contact;
-        let mut record = vec![c.name.clone(), format_phone(&c.phone), c.tags.join(", "), c.pinned_note.clone()];
+        let mut record = vec![c.name.clone(), csv_phone(&c.phone), c.tags.join(", "), c.pinned_note.clone()];
         record.extend(field_labels.iter().map(|(key, _)| c.fields.get(key).cloned().unwrap_or_default()));
         record.push(csv_time(&c.created_at));
         record.push(row.last_activity_at.as_deref().map(csv_time).unwrap_or_default());
@@ -941,6 +967,8 @@ mod tests {
         assert_eq!(find("11223"), ["Ananya Rao"]);
         assert_eq!(find("98450 11"), ["Ananya Rao"]);
         assert_eq!(find("+91 98450"), ["Ananya Rao"]);
+        // The local form with the trunk 0 finds the number saved as 919845011223.
+        assert_eq!(find("098450"), ["Ananya Rao"]);
         assert_eq!(find("5550"), ["Meera Shah"]);
         assert_eq!(find("brid"), ["Meera Shah"]);
         assert_eq!(find("regular"), ["Kiran Patel"]);
@@ -953,6 +981,33 @@ mod tests {
         // Empty and blank queries mean no filter.
         assert_eq!(list_contacts(&conn, Some(""), None).unwrap().len(), 3);
         assert_eq!(list_contacts(&conn, Some("   "), Some("")).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn phone_query_ignores_leading_zeros() {
+        let conn = db();
+        add(&conn, "Ananya Rao", "098450 11223", &[]);
+        add(&conn, "Ravi Kumar", "080-2345", &[]);
+        add(&conn, "Meera Shah", "+44 20 7946 0958", &[]);
+
+        let find = |q: &str| -> Vec<String> {
+            names(&list_contacts(&conn, Some(q), None).unwrap()).into_iter().map(str::to_string).collect()
+        };
+        // Typed with the trunk 0, the number is found at every step from "0984" on.
+        let typed = "098450 11223";
+        for end in 4..=typed.len() {
+            assert_eq!(find(&typed[..end]), ["Ananya Rao"], "query {:?}", &typed[..end]);
+        }
+        assert_eq!(find("0 98450-11223"), ["Ananya Rao"]);
+        // A short landline saved with its 0 is still found as typed.
+        assert_eq!(find("080-2345"), ["Ravi Kumar"]);
+        assert_eq!(find("0802"), ["Ravi Kumar"]);
+        // The international 00 prefix works the same way as +.
+        assert_eq!(find("00 44 20 7946"), ["Meera Shah"]);
+        // A query of only zeros still filters on zeros.
+        assert_eq!(find("000").len(), 0);
+        // The search panel uses the same rule.
+        assert_eq!(names(&search(&conn, "0984501").unwrap().contacts), ["Ananya Rao"]);
     }
 
     #[test]
@@ -1308,7 +1363,33 @@ mod tests {
                 "2026-12-08 16:05",
             ]
         );
-        assert_eq!(records[1], ["Kiran", "+14155550100", "", "", "", "", "2026-11-01 09:00", ""]);
+        // Excel would read a plain "+14155550100" as a number, so it is written as text.
+        assert_eq!(records[1], ["Kiran", "=\"+14155550100\"", "", "", "", "", "2026-11-01 09:00", ""]);
+    }
+
+    #[test]
+    fn export_writes_phones_excel_keeps_as_text() {
+        assert_eq!(csv_phone("919845011223"), "+91 98450 11223");
+        assert_eq!(csv_phone("14155550100"), "=\"+14155550100\"");
+        assert_eq!(csv_phone("442079460958"), "=\"+442079460958\"");
+        // Short numbers keep their leading 0 in Excel.
+        assert_eq!(csv_phone("0802345"), "=\"+0802345\"");
+        // Twelve digits starting with 91 but not all digits is not wrapped.
+        assert_eq!(csv_phone("91984501122x"), "+91984501122x");
+        assert_eq!(csv_phone(""), "");
+
+        // The csv writer quotes the formula, and a CSV reader gets it back unchanged.
+        let conn = db();
+        add(&conn, "Ravi", "080-2345", &[]);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.csv");
+        export_contacts_csv(&conn, &path, &[]).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let text = String::from_utf8(bytes[UTF8_BOM.len()..].to_vec()).unwrap();
+        assert!(text.contains("Ravi,\"=\"\"+0802345\"\"\","), "{text}");
+        let mut reader = csv::Reader::from_reader(text.as_bytes());
+        let record = reader.records().next().unwrap().unwrap();
+        assert_eq!(&record[1], "=\"+0802345\"");
     }
 
     #[test]
@@ -1340,40 +1421,65 @@ mod tests {
         assert!(json.get("contact").is_none());
     }
 
-    /// prd.md section 10: list and search 1,000 contacts under 100 ms, every
-    /// command under 50 ms at 2,000. Run with `cargo test --release -- --ignored --nocapture`.
+    /// prd.md section 10: every command under 50 ms at 2,000 contacts, which also
+    /// covers list and search of 1,000 contacts under 100 ms. Uses a WAL database
+    /// file opened with `open`, as the app does, and reopens it after seeding so
+    /// the first run of each command starts on a fresh connection. Each command
+    /// runs several times and its slowest run must stay under the limit.
+    /// Run with `cargo test --release -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn timing_with_2000_contacts() {
-        let conn = db();
-        for i in 0..2000 {
-            let c = create_contact(
-                &conn,
-                &with_fields(
-                    input(&format!("Customer {i}"), &format!("98{i:08}"), &["VIP", "Regular"]),
-                    &[("size", "M"), ("address", "Koramangala")],
-                ),
-            )
-            .unwrap();
-            for _ in 0..5 {
-                log_at(&conn, c.id, "2026-11-01T10:00:00+05:30");
+        const LIMIT_MS: f64 = 50.0;
+        const RUNS: usize = 5;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("counter.db");
+        {
+            let conn = open(&path).unwrap();
+            // One transaction, so seeding does not wait on a disk sync per row.
+            let tx = conn.unchecked_transaction().unwrap();
+            for i in 0..2000 {
+                let c = create_contact(
+                    &conn,
+                    &with_fields(
+                        input(&format!("Customer {i}"), &format!("98{i:08}"), &["VIP", "Regular"]),
+                        &[("size", "M"), ("address", "Koramangala")],
+                    ),
+                )
+                .unwrap();
+                for _ in 0..5 {
+                    log_at(&conn, c.id, "2026-11-01T10:00:00+05:30");
+                }
+                add_task(&conn, c.id, "Call back", "2026-12-10").unwrap();
             }
-            add_task(&conn, c.id, "Call back", "2026-12-10").unwrap();
+            tx.commit().unwrap();
         }
-        let time = |label: &str, f: &dyn Fn()| {
-            let start = std::time::Instant::now();
-            f();
-            let ms = start.elapsed().as_millis();
-            println!("{label}: {ms} ms");
-            ms
+        let conn = open(&path).unwrap();
+
+        let time = |label: &'static str, f: &dyn Fn()| {
+            let mut slowest = 0.0_f64;
+            for _ in 0..RUNS {
+                let start = std::time::Instant::now();
+                f();
+                slowest = slowest.max(start.elapsed().as_secs_f64() * 1000.0);
+            }
+            println!("{label}: slowest of {RUNS} runs {slowest:.1} ms");
+            (label, slowest)
         };
-        let list = time("list all", &|| drop(list_contacts(&conn, None, None).unwrap()));
-        let phone = time("list by phone fragment", &|| drop(list_contacts(&conn, Some("0123"), None).unwrap()));
-        let found = time("search", &|| drop(search(&conn, "custom").unwrap()));
-        let today = time("today", &|| drop(today_for(&conn, date("2026-12-09")).unwrap()));
-        let detail = time("get contact", &|| drop(get_contact(&conn, 1000).unwrap()));
-        for ms in [list, phone, found, today, detail] {
-            assert!(ms < 100, "too slow: {ms} ms");
+        let results = [
+            time("list all", &|| drop(list_contacts(&conn, None, None).unwrap())),
+            time("list by phone fragment", &|| drop(list_contacts(&conn, Some("0123"), None).unwrap())),
+            time("list by tag", &|| drop(list_contacts(&conn, None, Some("vip")).unwrap())),
+            time("search", &|| drop(search(&conn, "custom").unwrap())),
+            time("today", &|| drop(today_for(&conn, date("2026-12-09")).unwrap())),
+            time("open follow-ups", &|| drop(list_tasks(&conn, TaskStatus::Open).unwrap())),
+            time("get contact", &|| drop(get_contact(&conn, 1000).unwrap())),
+            time("log interaction", &|| {
+                drop(add_interaction(&conn, 1000, InteractionKind::Visit, "timing").unwrap())
+            }),
+        ];
+        for (label, ms) in results {
+            assert!(ms < LIMIT_MS, "{label} too slow: {ms:.1} ms, limit {LIMIT_MS} ms");
         }
     }
 

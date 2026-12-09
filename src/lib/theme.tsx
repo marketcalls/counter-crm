@@ -1,6 +1,7 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-import type { ThemeChoice } from "./api";
+import { isTauri, type ThemeChoice } from "./api";
 
 /** Light, Dark or System (follows the OS). Same values as Settings.theme. */
 export type Theme = ThemeChoice;
@@ -29,10 +30,34 @@ export function resolveTheme(theme: Theme): ResolvedTheme {
   return theme;
 }
 
-/** Puts the .dark class on <html>, where the colour tokens in index.css read it. */
+/** The choice last sent to the native window, so System's OS changes cost no extra calls. */
+let windowTheme: Theme | null = null;
+
+/**
+ * In the desktop app, gives the native title bar the same theme as the page:
+ * Light or Dark is forced, System (null) lets the window follow the OS again.
+ * Needs the core:window:allow-set-theme permission; without it only the title
+ * bar keeps the OS theme, so a failure is ignored.
+ */
+function applyWindowTheme(theme: Theme) {
+  if (!isTauri() || windowTheme === theme) return;
+  windowTheme = theme;
+  getCurrentWindow()
+    .setTheme(theme === "system" ? null : theme)
+    .catch(() => {
+      // Try again with the next choice.
+      if (windowTheme === theme) windowTheme = null;
+    });
+}
+
+/**
+ * Puts the .dark class on <html>, where the colour tokens in index.css read it,
+ * and matches the native window chrome in the desktop app.
+ */
 export function applyTheme(theme: Theme): ResolvedTheme {
   const resolved = resolveTheme(theme);
   document.documentElement.classList.toggle("dark", resolved === "dark");
+  applyWindowTheme(theme);
   return resolved;
 }
 

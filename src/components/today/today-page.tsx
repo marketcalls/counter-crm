@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { FollowUpRow } from "@/components/followups/followup-row";
+import { IconButton } from "@/components/layout/icon-button";
 import { TopBar } from "@/components/layout/top-bar";
 import { Button } from "@/components/ui/button";
 import { CountBadge, EntityChip } from "@/components/ui/chips";
@@ -163,16 +164,13 @@ export function TodayPage() {
                           >
                             {notSeenLabel(c)}
                           </span>
-                          <Button
-                            variant="tertiary"
-                            size="xs"
-                            className="shrink-0"
-                            aria-label={`Log call with ${c.name}`}
+                          {/* An icon button (shown on row hover or focus) leaves the width to the name. */}
+                          <IconButton
+                            label={`Log call with ${c.name}`}
+                            icon={PhoneCall}
+                            className="opacity-0 transition-[opacity,background-color,color,border-color] duration-75 group-focus-within/line:opacity-100 group-hover/line:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none"
                             onClick={() => openContact(c.id, "timeline")}
-                          >
-                            <PhoneCall strokeWidth={1.6} aria-hidden />
-                            Log call
-                          </Button>
+                          />
                         </ContactLine>
                       ))}
                     </List>
@@ -284,7 +282,7 @@ function ContactLine({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex h-8 min-w-0 items-center gap-2 px-2">
+    <div className="group/line flex h-8 min-w-0 items-center gap-2 px-2">
       <div className="min-w-0 flex-1">
         <EntityChip name={contact.name} onClick={onOpen} />
       </div>

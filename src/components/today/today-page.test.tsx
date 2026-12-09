@@ -107,14 +107,18 @@ describe("TodayPage", () => {
     const app = fakeApp();
     const { rerender } = render(
       <AppContext.Provider value={app}>
-        <TodayPage />
+        <TooltipProvider>
+          <TodayPage />
+        </TooltipProvider>
       </AppContext.Provider>,
     );
     await screen.findByText("Total patients");
     const calls = vi.mocked(api.getToday).mock.calls.length;
     rerender(
       <AppContext.Provider value={{ ...app, version: 1 }}>
-        <TodayPage />
+        <TooltipProvider>
+          <TodayPage />
+        </TooltipProvider>
       </AppContext.Provider>,
     );
     await vi.waitFor(() => expect(vi.mocked(api.getToday).mock.calls.length).toBe(calls + 1));

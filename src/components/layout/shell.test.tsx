@@ -109,6 +109,20 @@ describe("SidePanel", () => {
     expect(field).not.toHaveFocus();
   });
 
+  it("closes a contact panel on Esc from a field outside it", () => {
+    const app = fakeApp({ panel: { kind: "contact", contactId: 3, tab: "home" } });
+    render(
+      <AppContext.Provider value={app}>
+        <input aria-label="Search customers" />
+        <SidePanel />
+      </AppContext.Provider>,
+    );
+    const field = screen.getByLabelText("Search customers");
+    field.focus();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(app.closePanel).toHaveBeenCalledTimes(1);
+  });
+
   it("closes the search panel on Esc from its input", () => {
     const app = fakeApp({ panel: { kind: "search" } });
     render(

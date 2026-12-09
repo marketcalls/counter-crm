@@ -72,7 +72,9 @@ function Shell() {
 
   if (loading) return <div className="h-full bg-shell" />;
   // A failed read is not "nothing saved": first run here would overwrite the saved settings.
-  if (!settings && load.error !== null) return <LoadError error={load.error} retrying={load.retrying} onRetry={load.retry} />;
+  if (!settings && load.error !== null) {
+    return <LoadError error={load.error} retrying={load.retrying} onRetry={load.retry} />;
+  }
   if (!settings) return <FirstRun />;
 
   const recordId = recordPageId(panel, expanded);
