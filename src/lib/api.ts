@@ -199,6 +199,22 @@ export const exportContactsCsv = (path: string, fieldLabels: [string, string][])
 /** Absolute path of counter.db. */
 export const getDbPath = () => call<string>("get_db_path");
 
+// ---- Sample data (contracts.md section 17) ------------------------------------------
+
+/** Whether sample contacts are in the database, and how many of them remain. */
+export type SampleInfo = { loaded: boolean; contacts: number };
+
+/**
+ * Adds the sample set for `preset` (src/lib/samples). Only allowed while there
+ * are no contacts at all; otherwise rejects with VALIDATION.
+ */
+export const loadSampleData = (preset: PresetKey) => call<SampleInfo>("load_sample_data", { preset });
+
+/** Deletes the sample contacts with their timeline and follow-ups. Resolves to the number removed. */
+export const removeSampleData = () => call<number>("remove_sample_data");
+
+export const getSampleInfo = () => call<SampleInfo>("get_sample_info");
+
 // ---- Desktop helpers (plugins), with browser fallbacks -----------------------------
 
 /**

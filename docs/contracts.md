@@ -628,3 +628,114 @@ never bundled):
   mock and walks the prd.md section 5 flows: first run with Clinic, quick add,
   the duplicate phone, logging a visit, a follow-up due today on Today and
   ticking it, an overdue follow-up in red, and table search.
+
+## 17. Sample data
+
+Sample data lets a new owner try Counter with a full screen before entering real
+customers, and remove it again before starting for real. There is one sample set
+per preset.
+
+### 17.1 Files
+
+- `src/lib/samples/<preset>.json` for boutique, clinic, grocery, interior and
+  other. These five files are the single source. The browser mock imports them
+  through `src/lib/samples/index.ts` (types `SampleDataset`, `SampleContact`,
+  `SampleInteraction`, `SampleTask` and the `SAMPLES` record). The Rust backend
+  embeds the same files with `include_str!("../../src/lib/samples/<preset>.json")`.
+- `src/lib/samples/samples.test.ts` checks every set against the rules in 17.3.
+
+### 17.2 JSON shape (camelCase, nested per contact)
+
+```
+{ "preset": "clinic", "businessName": "Sunrise Family Clinic", "contacts": [
+  { "name": "Ravi Kumar", "phone": "98450 11223", "tags": ["Diabetic"],
+    "pinnedNote": "", "fields": { "age": "54" },
+    "createdDaysAgo": 120, "createdTime": "10:30",
+    "interactions": [ { "kind": "Visit", "note": "...", "daysAgo": 3, "time": "11:15" } ],
+    "tasks": [ { "title": "...", "dueInDays": -2, "createdDaysAgo": 6 },
+               { "title": "...", "dueInDays": -9, "createdDaysAgo": 12, "doneDaysAgo": 8 } ] } ] }
+```
+
+- `phone` is raw text as an owner would type it, or "" for none.
+- `createdTime` is optional (default "10:00"). Times are local HH:MM.
+- `doneDaysAgo` is present only on done follow-ups.
+- `businessName` is used only by the browser preview's demo seed. Loading a set
+  never renames the business.
+
+### 17.3 Content rules (enforced by samples.test.ts)
+
+- 12 to 16 contacts with unique names; at most 2 without a phone; phones unique
+  after normalisation.
+- Tags only from the preset's tags; field keys only from the preset's fields;
+  number fields are digits; date fields are real dates from 1930 to 2020; each
+  field filled for at least half the contacts.
+- Interaction and task dates never before the contact was created; a follow-up
+  is never due before it was created; done after created.
+- Open follow-ups: exactly 2 overdue, 3 due today, 4 due in 1 to 7 days, at most
+  2 later; exactly 3 done; at most 2 open per contact.
+- At least 3 contacts not seen for 60 days or more; at least 1 added today and
+  at least 3 added in the last 30 days.
+- 20 to 32 timeline entries using all four kinds, at least 1 logged today;
+  2 or 3 pinned notes.
+- Printable ASCII only (write "Rs" for the rupee), and no dash used as
+  punctuation.
+
+### 17.4 Loading (identical in Rust and in the mock)
+
+Given a set and `now` (the local date and time when loading):
+
+- Allowed only when the contacts table is empty; otherwise VALIDATION with the
+  message "Sample data can only be added while the list is empty".
+- `stamp(daysAgo, "HH:MM")` is the local date `today - daysAgo` at that local
+  time, written like every other timestamp (RFC 3339, local offset, whole
+  seconds). A stamp later than `now` is replaced by `now`.
+- Contacts are inserted in file order: `createdAt = updatedAt =
+  stamp(createdDaysAgo, createdTime or "10:00")`; the phone, tags, pinned note
+  and fields are cleaned exactly as `create_contact` cleans them.
+- Interactions: `at = stamp(daysAgo, time)`.
+- Tasks: `dueDate = today + dueInDays` (YYYY-MM-DD); `createdAt =
+  stamp(createdDaysAgo, "09:00")`; `doneAt = stamp(doneDaysAgo, "18:00")` for
+  done ones, otherwise null.
+- Everything is written in one transaction. The new contact ids are kept as a
+  JSON array of numbers in the settings table under the key
+  `sample_contact_ids` (the mock keeps the same list in its state).
+
+### 17.5 Commands
+
+| Command | Args | Result |
+|---|---|---|
+| `load_sample_data` | `preset: PresetKey` | `SampleInfo` |
+| `remove_sample_data` | none | number of contacts removed |
+| `get_sample_info` | none | `SampleInfo` |
+
+`SampleInfo = { loaded: boolean; contacts: number }`, where `contacts` counts
+the sample ids that still exist and `loaded` is `contacts > 0`.
+`remove_sample_data` deletes those contacts (their interactions and tasks go by
+cascade) and clears the key; contacts the owner added are never touched.
+Wrappers in api.ts: `loadSampleData(preset)`, `removeSampleData()`,
+`getSampleInfo()`.
+
+### 17.6 Where the UI offers it
+
+- First run: a checkbox under the business types, unchecked by default:
+  "Add sample {many lower} so I can look around first". After the settings are
+  saved, the set for the chosen preset is loaded and a toast says
+  "Added N sample {many lower}".
+- Settings, Data section, a "Sample data" card:
+  - when sample data is loaded: "N sample {many lower} are in your list" and a
+    "Remove sample data" button with an in-app confirm that says their timeline
+    entries and follow-ups go too and contacts added by the owner stay;
+  - when the list is empty: "Load sample data";
+  - otherwise the button is disabled with the note "Sample data can only be
+    added while your list is empty."
+- The contacts page empty state (no contacts at all, not a filtered empty
+  result) and the Today page when there are no contacts offer "Add sample data"
+  as a secondary action.
+- Every load or removal calls `refresh()`.
+
+### 17.7 Browser preview
+
+When localStorage is empty and the URL has no `?fresh`, the mock starts with
+settings `{ businessName: SAMPLES.boutique.businessName, preset: "boutique",
+theme: "system" }` and loads `SAMPLES.boutique` through the same loader, so
+"Remove sample data" also works in the preview. `resetMock(true)` does the same.
