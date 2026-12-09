@@ -1,5 +1,269 @@
 {
   "preset": "boutique",
   "businessName": "Rang Boutique",
-  "contacts": []
+  "contacts": [
+    {
+      "name": "Meera Iyer",
+      "phone": "98450 11223",
+      "tags": ["VIP", "Regular"],
+      "pinnedNote": "Allergic to wool blends. Check the fabric before suggesting anything.",
+      "fields": {
+        "size": "M",
+        "fit_notes": "Relaxed fit at the waist, blouse 36",
+        "style": "Kanjeevaram silk sarees",
+        "birthday": "1986-03-14"
+      },
+      "createdDaysAgo": 150,
+      "createdTime": "11:20",
+      "interactions": [
+        { "kind": "Visit", "note": "Bought two silk sarees, asked for fall and pico work", "daysAgo": 88, "time": "12:10" },
+        { "kind": "Call", "note": "Asked whether the saree blouse is stitched", "daysAgo": 21, "time": "11:15" },
+        { "kind": "Visit", "note": "Collected the stitched blouse, happy with the fit. Left another saree for fall and pico", "daysAgo": 1, "time": "17:30" }
+      ],
+      "tasks": [
+        { "title": "Check blouse stitching status", "dueInDays": -2, "createdDaysAgo": 21, "doneDaysAgo": 1 },
+        { "title": "Call when the saree fall and pico are ready", "dueInDays": 0, "createdDaysAgo": 0 }
+      ]
+    },
+    {
+      "name": "Anjali Deshpande",
+      "phone": "+91 99870-23456",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": {
+        "size": "L",
+        "style": "Cotton kurtas and block prints",
+        "birthday": "1981-08-27"
+      },
+      "createdDaysAgo": 140,
+      "createdTime": "17:05",
+      "interactions": [
+        { "kind": "Visit", "note": "Picked up three cotton kurtas", "daysAgo": 82, "time": "17:30" },
+        { "kind": "WhatsApp", "note": "Sent photos of the new block print arrivals", "daysAgo": 75, "time": "11:40" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Kavya Reddy",
+      "phone": "9008012345",
+      "tags": ["VIP"],
+      "pinnedNote": "",
+      "fields": {
+        "size": "M",
+        "fit_notes": "Slim fit, prefers short kurtis",
+        "style": "Indo-western",
+        "birthday": "1990-11-02"
+      },
+      "createdDaysAgo": 130,
+      "createdTime": "12:45",
+      "interactions": [
+        { "kind": "Call", "note": "Asked about the new Indo-western collection", "daysAgo": 79, "time": "13:05" },
+        { "kind": "WhatsApp", "note": "Shared the party wear lookbook", "daysAgo": 35, "time": "19:10" },
+        { "kind": "Visit", "note": "Bought an Indo-western jacket", "daysAgo": 4, "time": "13:20" }
+      ],
+      "tasks": [
+        { "title": "Tell her when the new jackets arrive", "dueInDays": 1, "createdDaysAgo": 4 }
+      ]
+    },
+    {
+      "name": "Priya Sharma",
+      "phone": "98201 44567",
+      "tags": ["Bridal"],
+      "pinnedNote": "Bride. Final lehenga fitting must be at least one week before the wedding.",
+      "fields": {
+        "size": "S",
+        "fit_notes": "Blouse 34, sleeve 11 inch",
+        "style": "Pastel lehengas",
+        "birthday": "1997-07-22"
+      },
+      "createdDaysAgo": 120,
+      "createdTime": "16:30",
+      "interactions": [
+        { "kind": "Visit", "note": "First bridal consultation, shortlisted three lehengas", "daysAgo": 55, "time": "16:50" },
+        { "kind": "Visit", "note": "Measurements taken for the lehenga", "daysAgo": 30, "time": "16:05" },
+        { "kind": "Visit", "note": "Lehenga trial, small changes to the dupatta", "daysAgo": 7, "time": "16:00" }
+      ],
+      "tasks": [
+        { "title": "Send lehenga sketches", "dueInDays": -8, "createdDaysAgo": 30, "doneDaysAgo": 8 },
+        { "title": "Confirm the final lehenga fitting time", "dueInDays": 0, "createdDaysAgo": 7 }
+      ]
+    },
+    {
+      "name": "Sunita Agarwal",
+      "phone": "09830055667",
+      "tags": ["Wholesale"],
+      "pinnedNote": "",
+      "fields": {
+        "style": "Printed dupattas for resale"
+      },
+      "createdDaysAgo": 115,
+      "createdTime": "15:10",
+      "interactions": [
+        { "kind": "Call", "note": "Confirmed a bulk order of 40 dupattas at Rs 220 each", "daysAgo": 68, "time": "15:45" }
+      ],
+      "tasks": [
+        { "title": "Send the wholesale price list", "dueInDays": -1, "createdDaysAgo": 10 }
+      ]
+    },
+    {
+      "name": "Fatima Shaikh",
+      "phone": "97690 88990",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": {
+        "size": "XL",
+        "fit_notes": "Kurta length 46 inch",
+        "style": "Anarkali suits",
+        "birthday": "1989-06-30"
+      },
+      "createdDaysAgo": 100,
+      "createdTime": "18:00",
+      "interactions": [
+        { "kind": "Visit", "note": "Two kurtas altered, length increased", "daysAgo": 50, "time": "18:15" },
+        { "kind": "WhatsApp", "note": "Sent new Anarkali designs, she ordered the maroon one", "daysAgo": 10, "time": "18:45" }
+      ],
+      "tasks": [
+        { "title": "Remind her to pick up the Anarkali suit", "dueInDays": 5, "createdDaysAgo": 10 }
+      ]
+    },
+    {
+      "name": "Lakshmi Narayanan",
+      "phone": "+91 94440-12121",
+      "tags": ["VIP", "Regular"],
+      "pinnedNote": "",
+      "fields": {
+        "size": "M",
+        "fit_notes": "Blouse 38, elbow length sleeves",
+        "style": "Silk sarees with temple borders",
+        "birthday": "1975-01-18"
+      },
+      "createdDaysAgo": 95,
+      "createdTime": "11:50",
+      "interactions": [
+        { "kind": "Visit", "note": "Chose a silk saree for her daughter's engagement", "daysAgo": 72, "time": "16:20" },
+        { "kind": "Note", "note": "Prefers temple border designs, avoid bright synthetics", "daysAgo": 62, "time": "12:30" }
+      ],
+      "tasks": [
+        { "title": "Invite her to the silk saree preview", "dueInDays": 7, "createdDaysAgo": 3 }
+      ]
+    },
+    {
+      "name": "Neha Kapoor",
+      "phone": "9811123232",
+      "tags": ["Bridal"],
+      "pinnedNote": "",
+      "fields": {
+        "size": "S",
+        "fit_notes": "Blouse 32, leave extra margin",
+        "style": "Red and gold bridal"
+      },
+      "createdDaysAgo": 60,
+      "createdTime": "13:15",
+      "interactions": [
+        { "kind": "Visit", "note": "Bridal consultation, wants red and gold", "daysAgo": 40, "time": "13:30" },
+        { "kind": "Visit", "note": "First fitting, blouse needs to be taken in", "daysAgo": 14, "time": "17:20" }
+      ],
+      "tasks": [
+        { "title": "Call about the blouse alteration", "dueInDays": -2, "createdDaysAgo": 14 }
+      ]
+    },
+    {
+      "name": "Ritu Malhotra",
+      "phone": "98710 34343",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": {
+        "size": "M",
+        "style": "Handloom cotton sarees"
+      },
+      "createdDaysAgo": 44,
+      "createdTime": "17:40",
+      "interactions": [
+        { "kind": "Visit", "note": "First visit, bought a handloom cotton saree", "daysAgo": 44, "time": "17:55" },
+        { "kind": "Call", "note": "Asked when the winter sale starts", "daysAgo": 3, "time": "12:05" }
+      ],
+      "tasks": [
+        { "title": "Share the winter sale dates", "dueInDays": -3, "createdDaysAgo": 43, "doneDaysAgo": 3 }
+      ]
+    },
+    {
+      "name": "Divya Menon",
+      "phone": "09447045454",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": {
+        "size": "S",
+        "fit_notes": "Petite, shorten hems by 2 inch",
+        "birthday": "1994-05-09"
+      },
+      "createdDaysAgo": 30,
+      "createdTime": "12:10",
+      "interactions": [
+        { "kind": "Visit", "note": "Bought a kurta set, hems to be shortened", "daysAgo": 28, "time": "12:35" },
+        { "kind": "Visit", "note": "Collected the shortened kurta set", "daysAgo": 0, "time": "11:15" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Pooja Patel",
+      "phone": "+91 98250-56565",
+      "tags": ["Wholesale"],
+      "pinnedNote": "",
+      "fields": {
+        "style": "Chaniya cholis for resale"
+      },
+      "createdDaysAgo": 20,
+      "createdTime": "14:25",
+      "interactions": [
+        { "kind": "Call", "note": "Wholesale order of 25 chaniya cholis at Rs 1,450 each", "daysAgo": 19, "time": "14:40" }
+      ],
+      "tasks": [
+        { "title": "Confirm delivery date for the wholesale order", "dueInDays": 3, "createdDaysAgo": 19 }
+      ]
+    },
+    {
+      "name": "Sneha Kulkarni",
+      "phone": "9822067676",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": {
+        "size": "M"
+      },
+      "createdDaysAgo": 5,
+      "createdTime": "18:30",
+      "interactions": [
+        { "kind": "Visit", "note": "Walked in and browsed silk sarees", "daysAgo": 5, "time": "18:40" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Harpreet Kaur",
+      "phone": "+44 7700 900123",
+      "tags": ["Bridal"],
+      "pinnedNote": "",
+      "fields": {
+        "size": "S",
+        "style": "Phulkari dupattas, heavy embroidery"
+      },
+      "createdDaysAgo": 3,
+      "createdTime": "16:00",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "Sent the bridal catalogue, she is visiting from London", "daysAgo": 2, "time": "19:45" }
+      ],
+      "tasks": [
+        { "title": "Share bridal lehenga quotes on WhatsApp", "dueInDays": 0, "createdDaysAgo": 2 }
+      ]
+    },
+    {
+      "name": "Aisha Khan",
+      "phone": "",
+      "tags": ["Regular"],
+      "pinnedNote": "",
+      "fields": {},
+      "createdDaysAgo": 0,
+      "createdTime": "10:45",
+      "interactions": [],
+      "tasks": []
+    }
+  ]
 }
