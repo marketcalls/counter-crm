@@ -1,5 +1,311 @@
 {
   "preset": "grocery",
   "businessName": "Annapoorna Stores",
-  "contacts": []
+  "contacts": [
+    {
+      "name": "Ashwini Kamath",
+      "phone": "9632074518",
+      "tags": ["Khata"],
+      "pinnedNote": "",
+      "fields": {
+        "household_size": "2",
+        "usual_list": "Sona masoori rice 10 kg, toor dal 2 kg, coconut oil 1 L, MTR sambar powder",
+        "credit_limit": "3000"
+      },
+      "createdDaysAgo": 330,
+      "createdTime": "10:15",
+      "interactions": [
+        { "kind": "Visit", "note": "Came in to complain about stones in the toor dal. Refunded Rs 180. She cleared her khata, Rs 1,120 cash.", "daysAgo": 66, "time": "11:10" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Lakshmi Iyer",
+      "phone": "98451 22706",
+      "tags": ["Khata", "Delivery", "Monthly"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 302, Sri Sai Residency, 11th Main, 4th Block, Jayanagar",
+        "household_size": "4",
+        "usual_list": "Sona masoori rice 10 kg, toor dal 2 kg, sunflower oil 2 L, Cothas coffee 500 g",
+        "credit_limit": "8000"
+      },
+      "createdDaysAgo": 310,
+      "createdTime": "11:20",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "Monthly list on WhatsApp. Extra this time: 5 kg atta and 2 Vim bars.", "daysAgo": 31, "time": "09:15" },
+        { "kind": "Visit", "note": "Delivered monthly order, Rs 3,860 on khata.", "daysAgo": 30, "time": "17:30" },
+        { "kind": "WhatsApp", "note": "Monthly list, same as usual plus 1 L Nandini ghee. Will clear the Rs 3,860 when we deliver.", "daysAgo": 2, "time": "09:40" }
+      ],
+      "tasks": [
+        { "title": "Deliver monthly order", "dueInDays": -30, "createdDaysAgo": 31, "doneDaysAgo": 30 },
+        { "title": "Deliver monthly order and collect Rs 3,860 khata", "dueInDays": 0, "createdDaysAgo": 2 }
+      ]
+    },
+    {
+      "name": "Mitali Banerjee",
+      "phone": "80952 63418",
+      "tags": ["Khata", "Delivery", "Monthly"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 5C, Brindavan Apartments, 36th Cross, 5th Block, Jayanagar",
+        "household_size": "3",
+        "usual_list": "Gobindobhog rice 5 kg, kachi ghani mustard oil 2 L, masoor dal 2 kg, Tata Tea Gold 500 g",
+        "credit_limit": "6000"
+      },
+      "createdDaysAgo": 280,
+      "createdTime": "12:15",
+      "interactions": [
+        { "kind": "Visit", "note": "Delivered monthly order. Paid Rs 4,210 by UPI, khata clear.", "daysAgo": 76, "time": "17:20" },
+        { "kind": "Note", "note": "Going to Kolkata for about three months, mother unwell. Pause the monthly order till she is back.", "daysAgo": 74, "time": "13:10" }
+      ],
+      "tasks": [
+        { "title": "Check if Mitali is back from Kolkata, restart monthly order", "dueInDays": 16, "createdDaysAgo": 74 }
+      ]
+    },
+    {
+      "name": "Agnes Pinto",
+      "phone": "9741058832",
+      "tags": ["Khata", "Delivery"],
+      "pinnedNote": "Grandson has a peanut allergy. Never send groundnut oil or chikki.",
+      "fields": {
+        "address": "No 41, 26th Cross, 3rd Block, Jayanagar",
+        "household_size": "4",
+        "usual_list": "Boiled rice 10 kg, coconut oil 2 L, rava 1 kg, Bru coffee 200 g",
+        "credit_limit": "4000"
+      },
+      "createdDaysAgo": 250,
+      "createdTime": "10:30",
+      "interactions": [
+        { "kind": "Note", "note": "Daughter-in-law says the grandson is allergic to peanuts. No groundnut oil or chikki in their orders.", "daysAgo": 120, "time": "15:20" },
+        { "kind": "Call", "note": "Reminded her of the Rs 2,940 khata balance. Will pay when her pension comes.", "daysAgo": 15, "time": "11:40" },
+        { "kind": "Visit", "note": "Came in and paid Rs 2,940 cash. Khata clear.", "daysAgo": 7, "time": "17:40" }
+      ],
+      "tasks": [
+        { "title": "Collect khata balance Rs 2,940", "dueInDays": -8, "createdDaysAgo": 15, "doneDaysAgo": 7 }
+      ]
+    },
+    {
+      "name": "Hemalatha Reddy",
+      "phone": "06361872904",
+      "tags": ["Delivery", "Monthly"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 1102, Skyline Towers, 24th Main, JP Nagar 1st Phase",
+        "household_size": "4",
+        "usual_list": "Sona masoori rice 25 kg, toor dal 3 kg, Gold Winner oil 5 L, Priya mango pickle"
+      },
+      "createdDaysAgo": 230,
+      "createdTime": "10:05",
+      "interactions": [
+        { "kind": "Visit", "note": "Delivered monthly order, Rs 4,540 by UPI.", "daysAgo": 96, "time": "16:30" },
+        { "kind": "Call", "note": "Called for the monthly list. Said they order from an app now, will call if they need anything.", "daysAgo": 68, "time": "11:25" }
+      ],
+      "tasks": [
+        { "title": "Call to offer free delivery on the monthly order", "dueInDays": 4, "createdDaysAgo": 1 }
+      ]
+    },
+    {
+      "name": "Manjunath Gowda",
+      "phone": "+91 99860-41573",
+      "tags": ["Khata", "Delivery"],
+      "pinnedNote": "No more credit until the Rs 7,420 balance is cleared.",
+      "fields": {
+        "address": "No 18, 2nd Cross, Byrasandra, Jayanagar 1st Block",
+        "household_size": "6",
+        "usual_list": "Sona masoori rice 25 kg, ragi flour 5 kg, groundnut oil 5 L, jaggery 1 kg",
+        "credit_limit": "6000"
+      },
+      "createdDaysAgo": 220,
+      "createdTime": "18:10",
+      "interactions": [
+        { "kind": "Visit", "note": "Wife ordered by phone. Delivered Rs 2,240 more, khata now Rs 7,420, over his Rs 6,000 limit.", "daysAgo": 19, "time": "18:40" },
+        { "kind": "Call", "note": "Called about the Rs 7,420 dues. Said he will pay after salary, within a week.", "daysAgo": 11, "time": "12:30" },
+        { "kind": "Call", "note": "Called again about dues, no answer. Sent a reminder on WhatsApp.", "daysAgo": 2, "time": "19:15" }
+      ],
+      "tasks": [
+        { "title": "Collect khata balance Rs 7,420", "dueInDays": -4, "createdDaysAgo": 11 }
+      ]
+    },
+    {
+      "name": "Pooja Khandelwal",
+      "phone": "70221 84563",
+      "tags": ["Khata", "Monthly"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "No 112, 39th Cross, 8th Block, Jayanagar",
+        "household_size": "8",
+        "usual_list": "Aashirvaad atta 20 kg, moong dal 3 kg, Amul ghee 2 L, sugar 5 kg",
+        "credit_limit": "10000"
+      },
+      "createdDaysAgo": 200,
+      "createdTime": "17:00",
+      "interactions": [
+        { "kind": "Note", "note": "Prefers Amul ghee over Nandini now, 2 L every month. Do not substitute.", "daysAgo": 40, "time": "14:15" },
+        { "kind": "Call", "note": "Called about Rs 6,150 khata for the last monthly order. Will pay when her husband is back from Jaipur next week.", "daysAgo": 3, "time": "12:40" }
+      ],
+      "tasks": [
+        { "title": "Collect khata balance Rs 6,150", "dueInDays": 5, "createdDaysAgo": 3 }
+      ]
+    },
+    {
+      "name": "Hetal Parikh",
+      "phone": "9900617258",
+      "tags": ["Delivery", "Monthly"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 203, Shanti Kunj, 30th Cross, 4th T Block, Jayanagar",
+        "household_size": "4",
+        "usual_list": "Aashirvaad atta 10 kg, Rajdhani besan 2 kg, groundnut oil 5 L, jaggery 1 kg"
+      },
+      "createdDaysAgo": 190,
+      "createdTime": "11:50",
+      "interactions": [
+        { "kind": "Visit", "note": "Delivered monthly order, Rs 2,960 paid in cash.", "daysAgo": 22, "time": "12:10" },
+        { "kind": "WhatsApp", "note": "Wants Rajdhani besan 2 kg, says other besan makes the dhokla flat. Told her four or five days.", "daysAgo": 6, "time": "10:30" }
+      ],
+      "tasks": [
+        { "title": "Restock Rajdhani besan 2 kg", "dueInDays": -1, "createdDaysAgo": 6 }
+      ]
+    },
+    {
+      "name": "Nasreen Pasha",
+      "phone": "09880412736",
+      "tags": ["Khata", "Delivery"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat G2, Noor Manzil, 9th Cross, Tilak Nagar",
+        "household_size": "7",
+        "usual_list": "Sona masoori rice 25 kg, sunflower oil 5 L, chana dal 2 kg, Everest garam masala",
+        "credit_limit": "5000"
+      },
+      "createdDaysAgo": 160,
+      "createdTime": "16:45",
+      "interactions": [
+        { "kind": "Visit", "note": "Delivered function order: India Gate basmati 10 kg, oil 5 L, chana dal, 1 L ghee. Rs 3,680 on khata.", "daysAgo": 8, "time": "17:10" },
+        { "kind": "Call", "note": "Called about the Rs 3,680. She will pay cash when she comes in this evening.", "daysAgo": 0, "time": "10:05" }
+      ],
+      "tasks": [
+        { "title": "Collect khata balance Rs 3,680", "dueInDays": 0, "createdDaysAgo": 8 }
+      ]
+    },
+    {
+      "name": "Shubhangi Kulkarni",
+      "phone": "09448371265",
+      "tags": ["Khata", "Delivery", "Monthly"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "No 54, 6th Main, 2nd Block, Jayanagar",
+        "household_size": "2",
+        "usual_list": "Jowar flour 3 kg, poha 1 kg, toor dal 2 kg, Bedekar mango pickle",
+        "credit_limit": "5000"
+      },
+      "createdDaysAgo": 150,
+      "createdTime": "10:40",
+      "interactions": [
+        { "kind": "Visit", "note": "Delivered monthly order, Rs 2,480 on khata. Paid by UPI the same evening.", "daysAgo": 32, "time": "11:30" },
+        { "kind": "WhatsApp", "note": "Sent the monthly list. Wants Bedekar pickle again, last time we sent another brand.", "daysAgo": 1, "time": "18:20" }
+      ],
+      "tasks": [
+        { "title": "Deliver monthly order with Bedekar pickle", "dueInDays": 2, "createdDaysAgo": 1 }
+      ]
+    },
+    {
+      "name": "Harjeet Sandhu",
+      "phone": "+91 98862-30457",
+      "tags": ["Delivery"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 801, Maple Court, 15th Cross, JP Nagar 2nd Phase",
+        "household_size": "5",
+        "usual_list": "Aashirvaad atta 10 kg, kachi ghani mustard oil 5 L, rajma 2 kg, Amul butter 500 g"
+      },
+      "createdDaysAgo": 140,
+      "createdTime": "18:30",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "Asked for Fortune kachi ghani mustard oil, 5 L jar. Out of stock, ordered from the distributor.", "daysAgo": 13, "time": "11:05" },
+        { "kind": "Visit", "note": "Delivered the mustard oil jar with 10 kg Aashirvaad atta. Rs 1,520 by UPI.", "daysAgo": 10, "time": "17:30" }
+      ],
+      "tasks": [
+        { "title": "Restock Fortune mustard oil 5 L jar", "dueInDays": -10, "createdDaysAgo": 13, "doneDaysAgo": 10 }
+      ]
+    },
+    {
+      "name": "Ritu Saxena",
+      "phone": "+91 88844-26170",
+      "tags": ["Delivery"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 702, Lotus Heights, 9th Cross, JP Nagar 2nd Phase",
+        "household_size": "2",
+        "usual_list": "Aashirvaad atta 5 kg, arhar dal 1 kg, mustard oil 1 L, Tata Tea Premium 500 g"
+      },
+      "createdDaysAgo": 45,
+      "createdTime": "19:10",
+      "interactions": [
+        { "kind": "Visit", "note": "Delivered weekly order, Rs 880 by UPI. Deliver only after 7 pm, both work.", "daysAgo": 6, "time": "19:40" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Biju Varghese",
+      "phone": "+971 55 318 4402",
+      "tags": ["Khata", "Delivery", "Monthly"],
+      "pinnedNote": "Biju is in Dubai. Deliver to his wife Mini and send the bill to Biju on WhatsApp.",
+      "fields": {
+        "address": "Flat 404, Silver Oak Apartments, 27th Cross, 7th Block, Jayanagar",
+        "household_size": "3",
+        "usual_list": "Kerala matta rice 10 kg, coconut oil 2 L, Red Label tea 500 g, puttu podi 1 kg",
+        "credit_limit": "7000"
+      },
+      "createdDaysAgo": 26,
+      "createdTime": "15:40",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "Biju messaged from Dubai, family moving into 7th Block this week. Opened khata, he pays by UPI.", "daysAgo": 26, "time": "15:45" },
+        { "kind": "Visit", "note": "First delivery, Mini took it. Rs 3,320 on khata.", "daysAgo": 24, "time": "18:10" },
+        { "kind": "WhatsApp", "note": "Paid Rs 3,320 by UPI. Asked for Nirapara matta rice, Mini does not like the loose one.", "daysAgo": 5, "time": "19:45" }
+      ],
+      "tasks": [
+        { "title": "Restock Nirapara matta rice 10 kg", "dueInDays": 3, "createdDaysAgo": 5 }
+      ]
+    },
+    {
+      "name": "Sasmita Mohanty",
+      "phone": "70194 52836",
+      "tags": ["Khata", "Delivery"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 304, Sri Sai Residency, 11th Main, 4th Block, Jayanagar",
+        "household_size": "4",
+        "usual_list": "Sona masoori rice 25 kg, mustard oil 2 L, moong dal 1 kg, panch phoron 100 g",
+        "credit_limit": "2000"
+      },
+      "createdDaysAgo": 18,
+      "createdTime": "12:30",
+      "interactions": [
+        { "kind": "Visit", "note": "Came in with her neighbour Lakshmi Iyer. Opened khata with a Rs 2,000 limit to start.", "daysAgo": 18, "time": "12:35" },
+        { "kind": "WhatsApp", "note": "First order on WhatsApp: rice 25 kg, mustard oil 2 L, moong dal. Delivered, Rs 1,960 on khata.", "daysAgo": 11, "time": "10:15" }
+      ],
+      "tasks": [
+        { "title": "Review khata, raise limit to Rs 4,000 if paid on time", "dueInDays": 12, "createdDaysAgo": 11 }
+      ]
+    },
+    {
+      "name": "Akum Jamir",
+      "phone": "8794052613",
+      "tags": ["Delivery"],
+      "pinnedNote": "",
+      "fields": {
+        "address": "Flat 3B, Kaveri Nest, 14th Cross, JP Nagar 1st Phase"
+      },
+      "createdDaysAgo": 0,
+      "createdTime": "09:30",
+      "interactions": [
+        { "kind": "WhatsApp", "note": "New flat nearby. First order: rice 10 kg, 30 eggs, Maggi, 1 L oil. Pays by UPI on delivery.", "daysAgo": 0, "time": "09:35" }
+      ],
+      "tasks": [
+        { "title": "Deliver first order after 6 pm", "dueInDays": 0, "createdDaysAgo": 0 }
+      ]
+    }
+  ]
 }

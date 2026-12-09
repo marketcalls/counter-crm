@@ -1,5 +1,241 @@
 {
   "preset": "clinic",
   "businessName": "Sunrise Family Clinic",
-  "contacts": []
+  "contacts": [
+    {
+      "name": "Dinshaw Bharucha",
+      "phone": "98201 44718",
+      "tags": ["Senior"],
+      "pinnedNote": "Hard of hearing. Speak slowly and face him when you talk.",
+      "fields": { "age": "81", "blood_group": "B+", "allergies": "None known", "doctor": "Dr. Meera Rao" },
+      "createdDaysAgo": 380,
+      "createdTime": "11:10",
+      "interactions": [
+        { "kind": "Visit", "note": "BP check with Dr. Rao. Review in three months, paid Rs 400.", "daysAgo": 160, "time": "10:40" },
+        { "kind": "Call", "note": "Called about his BP review. Daughter Roshni says he is staying with her in Mumbai for a while.", "daysAgo": 70, "time": "11:05" }
+      ],
+      "tasks": [
+        { "title": "Call Roshni to ask when he is back from Mumbai", "dueInDays": 20, "createdDaysAgo": 70 }
+      ]
+    },
+    {
+      "name": "Zoya Ansari",
+      "phone": "9179043256",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": { "age": "1", "allergies": "None known", "doctor": "Dr. Farhana Qureshi" },
+      "createdDaysAgo": 335,
+      "createdTime": "11:30",
+      "interactions": [
+        { "kind": "Visit", "note": "First visit, family just moved here from Bhopal. Mother Nasreen brought the vaccination card.", "daysAgo": 335, "time": "11:35" },
+        { "kind": "Visit", "note": "12 month vaccines given by Dr. Qureshi. Next ones due at 15 months.", "daysAgo": 90, "time": "11:20" }
+      ],
+      "tasks": [
+        { "title": "Remind Nasreen about the 15 month vaccines", "dueInDays": 0, "createdDaysAgo": 90 }
+      ]
+    },
+    {
+      "name": "Lakshmi Venkatesan",
+      "phone": "+91 94440-27315",
+      "tags": ["Senior", "Diabetic"],
+      "pinnedNote": "Needs wheelchair help at the entrance. Send all reports to son Ramesh on this number.",
+      "fields": { "age": "78", "blood_group": "O+", "allergies": "None known", "doctor": "Dr. Meera Rao" },
+      "createdDaysAgo": 300,
+      "createdTime": "10:15",
+      "interactions": [
+        { "kind": "Visit", "note": "Monthly sugar check with Dr. Rao. Came with her helper, wheelchair from the gate.", "daysAgo": 34, "time": "10:30" },
+        { "kind": "Call", "note": "Son Ramesh called from Pune. Wants her fasting blood tests done before the next review.", "daysAgo": 3, "time": "18:40" },
+        { "kind": "Visit", "note": "Fasting blood sample taken at the desk. Lab promised the report in two days.", "daysAgo": 2, "time": "09:15" }
+      ],
+      "tasks": [
+        { "title": "Send the lab report to Ramesh on WhatsApp", "dueInDays": 0, "createdDaysAgo": 2 }
+      ]
+    },
+    {
+      "name": "Venkata Ramana Reddy",
+      "phone": "9849012674",
+      "tags": ["Diabetic"],
+      "pinnedNote": "",
+      "fields": { "age": "58", "blood_group": "A+", "allergies": "None known", "doctor": "Dr. Sanjay Kulkarni" },
+      "createdDaysAgo": 260,
+      "createdTime": "17:45",
+      "interactions": [
+        { "kind": "Visit", "note": "New patient, high sugar on his office health check. Seen by Dr. Kulkarni in the evening OPD.", "daysAgo": 260, "time": "17:50" },
+        { "kind": "Visit", "note": "Sugar review with Dr. Kulkarni. Repeat HbA1c in three months, paid Rs 450.", "daysAgo": 90, "time": "18:30" }
+      ],
+      "tasks": [
+        { "title": "Remind about the HbA1c test", "dueInDays": 0, "createdDaysAgo": 90 }
+      ]
+    },
+    {
+      "name": "Joseph D'Souza",
+      "phone": "99860 52147",
+      "tags": ["Senior", "Insurance"],
+      "pinnedNote": "Allergy alert: penicillin. Remind the doctor before any prescription.",
+      "fields": { "age": "63", "blood_group": "O-", "allergies": "Penicillin", "doctor": "Dr. Meera Rao" },
+      "createdDaysAgo": 240,
+      "createdTime": "10:45",
+      "interactions": [
+        { "kind": "Visit", "note": "Fever and body ache, seen by Dr. Rao. Paid Rs 650, needs all bills for his insurance claim.", "daysAgo": 9, "time": "11:30" },
+        { "kind": "Note", "note": "Claim form left at the desk for Dr. Rao to sign.", "daysAgo": 7, "time": "13:10" },
+        { "kind": "WhatsApp", "note": "Daughter Melissa asked about the claim papers again. Promised to courier them tomorrow.", "daysAgo": 1, "time": "16:20" }
+      ],
+      "tasks": [
+        { "title": "Get Dr. Rao to sign the claim form", "dueInDays": -5, "createdDaysAgo": 7, "doneDaysAgo": 5 },
+        { "title": "Courier the signed claim papers to Joseph", "dueInDays": -2, "createdDaysAgo": 5 }
+      ]
+    },
+    {
+      "name": "Muniyamma",
+      "phone": "",
+      "tags": ["Senior"],
+      "pinnedNote": "",
+      "fields": { "age": "69", "doctor": "Dr. Meera Rao" },
+      "createdDaysAgo": 230,
+      "createdTime": "10:30",
+      "interactions": [
+        { "kind": "Visit", "note": "BP check with Dr. Rao, came with her neighbour Shobha. Senior rate, paid Rs 200.", "daysAgo": 15, "time": "10:50" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Sangeeta Mahapatra",
+      "phone": "07008315492",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": { "age": "46", "blood_group": "AB+", "allergies": "Dust", "doctor": "Dr. Farhana Qureshi" },
+      "createdDaysAgo": 210,
+      "createdTime": "12:00",
+      "interactions": [
+        { "kind": "Visit", "note": "First visit, cough for three weeks after a cold. Seen by Dr. Qureshi, paid Rs 500.", "daysAgo": 210, "time": "12:05" },
+        { "kind": "WhatsApp", "note": "Sent the yearly check-up package details, Rs 2,500. She will book after her daughter's board exams.", "daysAgo": 75, "time": "19:10" }
+      ],
+      "tasks": [
+        { "title": "Follow up on the check-up package", "dueInDays": 12, "createdDaysAgo": 75 }
+      ]
+    },
+    {
+      "name": "Aditi Kaul",
+      "phone": "+91 70060-83159",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": { "age": "34", "blood_group": "B+", "allergies": "Peanuts", "doctor": "Dr. Farhana Qureshi" },
+      "createdDaysAgo": 180,
+      "interactions": [
+        { "kind": "Visit", "note": "Tired for a month. Dr. Qureshi asked for routine blood tests, sample taken here.", "daysAgo": 26, "time": "12:10" },
+        { "kind": "Call", "note": "Called with her blood test results. Dr. Qureshi says nothing serious, review in a month.", "daysAgo": 22, "time": "17:30" }
+      ],
+      "tasks": [
+        { "title": "Call with the blood test results", "dueInDays": -23, "createdDaysAgo": 26, "doneDaysAgo": 22 },
+        { "title": "Book her review with Dr. Qureshi", "dueInDays": 5, "createdDaysAgo": 22 }
+      ]
+    },
+    {
+      "name": "Harpreet Kaur Sandhu",
+      "phone": "+91 98154-60329",
+      "tags": [],
+      "pinnedNote": "",
+      "fields": { "age": "52", "blood_group": "B+", "allergies": "Sulfa drugs", "doctor": "Dr. Sanjay Kulkarni" },
+      "createdDaysAgo": 150,
+      "createdTime": "16:30",
+      "interactions": [
+        { "kind": "Visit", "note": "First visit, high BP reading at a pharmacy. Dr. Kulkarni wants home readings for two weeks.", "daysAgo": 150, "time": "16:35" },
+        { "kind": "Visit", "note": "BP review with Dr. Kulkarni. Home readings much better, next check in six weeks.", "daysAgo": 40, "time": "17:15" }
+      ],
+      "tasks": [
+        { "title": "Remind about the six week BP check", "dueInDays": 2, "createdDaysAgo": 40 }
+      ]
+    },
+    {
+      "name": "Anjali Deshpande",
+      "phone": "9823041576",
+      "tags": ["Insurance"],
+      "pinnedNote": "",
+      "fields": { "age": "38", "blood_group": "A+", "doctor": "Dr. Meera Rao" },
+      "createdDaysAgo": 120,
+      "createdTime": "09:35",
+      "interactions": [
+        { "kind": "Visit", "note": "Yearly check-up under her company insurance. Cashless, signed the insurer's form.", "daysAgo": 120, "time": "09:40" },
+        { "kind": "WhatsApp", "note": "Asked for an early slot for headaches. Booked her with Dr. Rao at 9:30 tomorrow.", "daysAgo": 1, "time": "19:30" },
+        { "kind": "Visit", "note": "Headaches for a week, seen by Dr. Rao. Advised an eye test first.", "daysAgo": 0, "time": "09:40" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Rakesh Agarwal",
+      "phone": "98291 37460",
+      "tags": ["Insurance"],
+      "pinnedNote": "",
+      "fields": { "age": "49", "blood_group": "O+", "doctor": "Dr. Sanjay Kulkarni" },
+      "createdDaysAgo": 110,
+      "createdTime": "18:00",
+      "interactions": [
+        { "kind": "Visit", "note": "Came in fasting for the cholesterol test Dr. Kulkarni asked for. Cashless under his company insurance.", "daysAgo": 3, "time": "09:20" },
+        { "kind": "Note", "note": "Lab delayed his lipid report, their machine was down. Now promised by tomorrow evening.", "daysAgo": 1, "time": "15:30" }
+      ],
+      "tasks": [
+        { "title": "Call when the lipid report is ready", "dueInDays": -1, "createdDaysAgo": 3 }
+      ]
+    },
+    {
+      "name": "Biswajit Ghosh",
+      "phone": "09831047258",
+      "tags": ["Senior", "Insurance", "New"],
+      "pinnedNote": "",
+      "fields": { "age": "67", "blood_group": "O+", "allergies": "None known", "doctor": "Dr. Meera Rao" },
+      "createdDaysAgo": 20,
+      "createdTime": "11:40",
+      "interactions": [
+        { "kind": "Visit", "note": "New patient, moved here from Kolkata to live with son Arnab. Knee pain, seen by Dr. Rao.", "daysAgo": 20, "time": "11:45" },
+        { "kind": "WhatsApp", "note": "Arnab sent a photo of the insurance card and the policy number.", "daysAgo": 8, "time": "15:00" }
+      ],
+      "tasks": [
+        { "title": "Ask Arnab for a copy of the insurance card", "dueInDays": -15, "createdDaysAgo": 19, "doneDaysAgo": 8 },
+        { "title": "Check OPD cover with his insurer", "dueInDays": 1, "createdDaysAgo": 8 }
+      ]
+    },
+    {
+      "name": "Shaji Thomas",
+      "phone": "+971 50 418 2276",
+      "tags": ["New"],
+      "pinnedNote": "",
+      "fields": { "age": "41", "blood_group": "A+", "allergies": "None known", "doctor": "Dr. Sanjay Kulkarni" },
+      "createdDaysAgo": 12,
+      "createdTime": "19:00",
+      "interactions": [
+        { "kind": "Visit", "note": "Home from Dubai on leave. Full body check-up with Dr. Kulkarni, paid Rs 3,200.", "daysAgo": 12, "time": "19:05" },
+        { "kind": "WhatsApp", "note": "Sent all his reports. His company in Dubai wants a fitness certificate.", "daysAgo": 9, "time": "10:40" }
+      ],
+      "tasks": [
+        { "title": "Fitness certificate signed by Dr. Kulkarni before he flies back", "dueInDays": 4, "createdDaysAgo": 9 }
+      ]
+    },
+    {
+      "name": "Mohammed Irfan Shaikh",
+      "phone": "88505 76321",
+      "tags": ["New"],
+      "pinnedNote": "",
+      "fields": { "age": "29", "allergies": "None known", "doctor": "Dr. Meera Rao" },
+      "createdDaysAgo": 6,
+      "createdTime": "12:15",
+      "interactions": [
+        { "kind": "Visit", "note": "New patient, twisted ankle playing cricket. Dr. Rao asked for an X-ray.", "daysAgo": 6, "time": "12:20" },
+        { "kind": "Visit", "note": "Brought the X-ray, no fracture. Dr. Rao advised a crepe bandage and a week of rest.", "daysAgo": 4, "time": "12:45" }
+      ],
+      "tasks": []
+    },
+    {
+      "name": "Bidisha Baruah",
+      "phone": "60012 83947",
+      "tags": ["New"],
+      "pinnedNote": "",
+      "fields": { "age": "27", "allergies": "None known", "doctor": "Dr. Farhana Qureshi" },
+      "createdDaysAgo": 0,
+      "createdTime": "09:20",
+      "interactions": [
+        { "kind": "Visit", "note": "New patient, fever and sore throat since yesterday. Seen by Dr. Qureshi, paid Rs 500.", "daysAgo": 0, "time": "09:25" }
+      ],
+      "tasks": []
+    }
+  ]
 }
